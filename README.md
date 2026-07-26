@@ -69,8 +69,8 @@ set -g @sessiontabs_info 'on'               # right-click a tab: menu of its
                                             # pick one to jump to it
 set -g @sessiontabs_first ''                # pin this session's tab to the
                                             # front regardless of name order —
-                                            # e.g. tmux-shepherd's 'agents'
-                                            # dashboard as a table of contents
+                                            # e.g. tmux-shepherd's 'dashboard'
+                                            # session as a table of contents
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you
