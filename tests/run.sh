@@ -86,6 +86,23 @@ run bash "$ROOT/sessiontabs.tmux"
 check_not "shepherd off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
 check_not "shepherd off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
 
+echo "── sparkline turn ticks on tabs ──"
+fresh_server
+mkdir -p "$SHEP"
+SESS=$(tt display -p '#{session_name}')
+tt set -g @sessiontabs_spark 4
+{ printf 'PANE STATE WHY\n'
+  printf '%s:1.1 working busy\n' "$SESS"
+  printf '%s:1.2 working busy\n' "$SESS"; } > "$SHEP/last_report"
+echo 1000 > "$SHEP/last_check"
+printf '01c2' > "$SHEP/act-${SESS}_1.1"     # c = level 2 turn tick
+printf '0300' > "$SHEP/act-${SESS}_1.2"
+SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
+state=$(tt show-options -t "$SESS" @sessiontabs_state)
+check "tab spark renders the turn tick" "$state" "✓"
+check "max-merge keeps the higher neighbor" "$state" "▄"
+tt set -g @sessiontabs_spark 0
+
 echo "── @sessiontabs_first: pinned table-of-contents tab ──"
 fresh_server
 tmux -L "$SOCK_NAME" new-session -d -s zzz

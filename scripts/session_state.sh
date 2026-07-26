@@ -53,9 +53,16 @@ if (( rank > 0 && spark_n > 0 )); then
             merged=$act
         else
             m=""
+            letters="abcdefgh"
             for (( j = 0; j < spark_n; j++ )); do
                 a=${act:j:1}; b=${merged:j:1}
-                if (( a > b )); then m+=$a; else m+=$b; fi
+                va=$(spark_val "$a"); vb=$(spark_val "$b")
+                if (( va >= vb )); then v=$va; else v=$vb; fi
+                # A turn tick on either agent survives the max-merge.
+                case "$a$b" in
+                    *[a-h]*) m+=${letters:$v:1} ;;
+                    *)       m+=$v ;;
+                esac
             done
             merged=$m
         fi
@@ -64,6 +71,7 @@ if (( rank > 0 && spark_n > 0 )); then
         blocks=""
         for (( j = 0; j < ${#merged}; j++ )); do
             case "${merged:j:1}" in
+                [a-h]) blocks+="✓" ;;   # turn tick: an answer landed here
                 0) blocks+="▁" ;; 1) blocks+="▂" ;; 2) blocks+="▃" ;; 3) blocks+="▄" ;;
                 4) blocks+="▅" ;; 5) blocks+="▆" ;; 6) blocks+="▇" ;; *) blocks+="█" ;;
             esac
@@ -84,7 +92,7 @@ if (( rank == 1 )); then
             (( now - ts <= 4 )) && live=1
         else
             a=$(cat "$CACHE_DIR/act-$(san "$pane")" 2>/dev/null || echo "")
-            [[ -n "$a" && "${a: -1}" != "0" ]] && live=1
+            [[ -n "$a" ]] && (( $(spark_val "${a: -1}") > 0 )) && live=1
         fi
     done < "$REPORT"
 fi

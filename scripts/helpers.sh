@@ -52,3 +52,15 @@ style_bg() {
 
 # Keep in sync with tmux-shepherd's helpers.sh.
 san() { printf '%s' "${1//[^a-zA-Z0-9_.-]/_}"; }
+
+# Sparkline ring chars: digits 0-7 are activity levels; letters a-h are
+# the same levels flagged as a TURN TICK (an answer landed that tick) —
+# tmux-shepherd's watcher writes them, sparks render them as ✓.
+spark_val() {  # ring char -> activity level 0-7
+    case "$1" in
+        [0-7]) printf '%s' "$1" ;;
+        a) printf 0 ;; b) printf 1 ;; c) printf 2 ;; d) printf 3 ;;
+        e) printf 4 ;; f) printf 5 ;; g) printf 6 ;; h) printf 7 ;;
+        *) printf 0 ;;
+    esac
+}
