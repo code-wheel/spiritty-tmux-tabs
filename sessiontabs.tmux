@@ -23,7 +23,7 @@ style_blocks() {
 }
 
 wire_tabs() {
-    local line style current suffix fmt status
+    local line style current fmt status
     line=$(get_tmux_option "@sessiontabs_line" "1")
     [[ "$line" =~ ^[1-4]$ ]] || line=1
 
@@ -31,14 +31,19 @@ wire_tabs() {
     current=$(style_blocks "$(get_tmux_option "@sessiontabs_current_style" "reverse")")
 
     # Each tab can carry the worst agent state in that session, read from
-    # tmux-shepherd's cache. The script prints nothing when shepherd isn't
-    # around, so 'on' is a safe default.
-    suffix=""
+    # tmux-shepherd's cache. One updater #() sits OUTSIDE the loop (prints
+    # nothing, runs once per status-interval) and writes a per-session
+    # @sessiontabs_state option; the loop reads the option natively. Never
+    # put a #() inside a format loop — tmux re-runs it unboundedly with the
+    # wrong session context. Prints nothing when shepherd isn't around, so
+    # 'on' is a safe default.
+    local updater="" suffix=""
     if [[ "$(get_tmux_option "@sessiontabs_shepherd" "on")" == "on" ]]; then
-        suffix="#($CURRENT_DIR/scripts/session_state.sh '#{session_name}')"
+        updater="#($CURRENT_DIR/scripts/update_states.sh)"
+        suffix="#{@sessiontabs_state}"
     fi
 
-    fmt="#[align=left]#{S:#[range=user|#{session_name}]"
+    fmt="${updater}#[align=left]#{S:#[range=user|#{session_name}]"
     fmt+="#{?#{==:#{session_name},#{client_session}},${current},${style}}"
     fmt+=" #{session_name}${suffix} #[default]#[norange] }"
     tmux set-option -g "status-format[$line]" "$fmt"

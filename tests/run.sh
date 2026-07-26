@@ -56,7 +56,8 @@ out=$(tt show-options -g 'status-format[1]')
 check "tab loop wired on line 1" "$out" '#{S:'
 check "tabs are clickable ranges" "$out" 'range=user|#{session_name}'
 check "current session highlighted per client" "$out" 'client_session'
-check "shepherd state script in the loop" "$out" "session_state.sh"
+check "state updater outside the loop" "$out" "update_states.sh)#[align=left]#{S:"
+check "loop reads per-session state option" "$out" '#{@sessiontabs_state}'
 check "status raised to two lines" "$(tt show-options -g status)" "status 2"
 
 run bash "$ROOT/sessiontabs.tmux"
@@ -82,7 +83,21 @@ check "comma style split into blocks" "$out" '#[bg=red]#[fg=blue]'
 fresh_server
 tt set -g @sessiontabs_shepherd off
 run bash "$ROOT/sessiontabs.tmux"
-check_not "shepherd off: no state script" "$(tt show-options -g 'status-format[1]')" "session_state.sh"
+check_not "shepherd off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
+check_not "shepherd off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
+
+echo "── update_states.sh ──"
+fresh_server
+mkdir -p "$SHEP"
+SESS=$(tt display -p '#{session_name}')
+printf 'PANE STATE WHY\n%s:1.1 waiting question\n' "$SESS" > "$SHEP/last_report"
+echo 1000 > "$SHEP/last_check"
+SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
+check "option set from shepherd cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "⏳"
+check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⏳|"
+printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
+SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
+check "calm state clears the option" "[$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')]" "[$SESS|]"
 
 echo "── click binding ──"
 fresh_server
