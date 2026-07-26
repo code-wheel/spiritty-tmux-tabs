@@ -129,6 +129,9 @@ check "working only: calm tab" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_s
 printf 'PANE STATE WHY\nmysess:1.1 spinning circling\n' > "$SHEP/last_report"
 check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " 🔄"
 
+printf 'PANE STATE WHY\nmysess:1.1 done finished\n' > "$SHEP/last_report"
+check "done session: green checkmark" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
+
 printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
 check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 

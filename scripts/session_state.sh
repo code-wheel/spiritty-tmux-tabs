@@ -33,5 +33,5 @@ case "$best" in
     error)    printf ' ✖' ;;
     spinning) printf ' 🔄' ;;
     waiting)  if (( (now / 15) % 2 )); then printf ' ⌛'; else printf ' ⏳'; fi ;;
-    done)     printf ' ✔' ;;
+    done)     printf ' #[fg=green]✔' ;;
 esac
