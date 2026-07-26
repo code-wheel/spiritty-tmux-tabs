@@ -48,6 +48,9 @@ set -g @sessiontabs_style 'dim'             # inactive tabs; any tmux style,
 set -g @sessiontabs_current_style 'reverse' # this client's session
 set -g @sessiontabs_shepherd 'on'           # agent-state glyphs from tmux-shepherd
 set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4)
+set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
+                                            # needs a Nerd/Powerline font and
+                                            # explicit bg= in both tab styles
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you

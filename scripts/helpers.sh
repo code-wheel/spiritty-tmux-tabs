@@ -40,3 +40,12 @@ glyph_frame() {  # <frames> [now] [seconds-per-frame]
 frame_period() {
     get_tmux_option "@shepherd_frame_seconds" "$(get_tmux_option "status-interval" "15")"
 }
+
+# Extract the bg=... value from a comma-separated style string, if any.
+style_bg() {
+    local s="$1" p out=""
+    for p in ${s//,/ }; do
+        [[ "$p" == bg=* ]] && out=${p#bg=}
+    done
+    printf '%s' "$out"
+}

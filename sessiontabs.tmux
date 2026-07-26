@@ -23,12 +23,31 @@ style_blocks() {
 }
 
 wire_tabs() {
-    local line style current fmt status
+    local line style_raw cur_raw style current fmt status sep cur_bg ina_bg bar_bg
+    local ledge_a="" redge_a="" ledge_i="" redge_i=""
     line=$(get_tmux_option "@sessiontabs_line" "1")
     [[ "$line" =~ ^[1-4]$ ]] || line=1
 
-    style=$(style_blocks "$(get_tmux_option "@sessiontabs_style" "dim")")
-    current=$(style_blocks "$(get_tmux_option "@sessiontabs_current_style" "reverse")")
+    style_raw=$(get_tmux_option "@sessiontabs_style" "dim")
+    cur_raw=$(get_tmux_option "@sessiontabs_current_style" "reverse")
+    style=$(style_blocks "$style_raw")
+    current=$(style_blocks "$cur_raw")
+
+    # Powerline separators: angled tab edges. Needs a Nerd/Powerline font
+    # and explicit bg= colors in both tab styles — falls back to flat tabs
+    # when either is missing.
+    sep=$(get_tmux_option "@sessiontabs_separators" "flat")
+    if [[ "$sep" == "powerline" ]]; then
+        cur_bg=$(style_bg "$cur_raw"); ina_bg=$(style_bg "$style_raw")
+        bar_bg=$(style_bg "$(get_tmux_option "status-style" "")")
+        [[ -n "$bar_bg" ]] || bar_bg="default"
+        if [[ -n "$cur_bg" && -n "$ina_bg" ]]; then
+            ledge_a="#[fg=${cur_bg}]#[bg=${bar_bg}]"
+            redge_a="#[fg=${cur_bg}]#[bg=${bar_bg}]"
+            ledge_i="#[fg=${ina_bg}]#[bg=${bar_bg}]"
+            redge_i="#[fg=${ina_bg}]#[bg=${bar_bg}]"
+        fi
+    fi
 
     # Each tab can carry the worst agent state in that session, read from
     # tmux-shepherd's cache. One updater #() sits OUTSIDE the loop (prints
@@ -43,9 +62,10 @@ wire_tabs() {
         suffix="#{@sessiontabs_state}"
     fi
 
+    local body=" #{session_name}${suffix} "
     fmt="${updater}#[align=left]#{S:#[range=user|#{session_name}]"
-    fmt+="#{?#{==:#{session_name},#{client_session}},${current},${style}}"
-    fmt+=" #{session_name}${suffix} #[default]#[norange] }"
+    fmt+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
+    fmt+="#[default]#[norange] }"
     tmux set-option -g "status-format[$line]" "$fmt"
 
     # The tab line has to exist: raise `status` to at least line+1 (a plain

@@ -103,6 +103,21 @@ SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
 check "shared glyph option honored on tabs" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⚙|"
 tt set -gu @shepherd_glyph_working
 
+echo "── powerline separators ──"
+PL_R=$'\xee\x82\xb0'   # U+E0B0 solid right edge
+fresh_server
+tt set -g @sessiontabs_separators powerline
+tt set -g @sessiontabs_style 'bg=#3b4252,fg=#81a1c1'
+tt set -g @sessiontabs_current_style 'bg=#81a1c1,fg=#2e3440'
+run bash "$ROOT/sessiontabs.tmux"
+out=$(tt show-options -g 'status-format[1]')
+check "angled edges present" "$out" "$PL_R"
+check "edge colored from the tab bg" "$out" "#[fg=#3b4252]"
+fresh_server
+tt set -g @sessiontabs_separators powerline   # default styles carry no bg=
+run bash "$ROOT/sessiontabs.tmux"
+check_not "no bg colors: falls back to flat" "$(tt show-options -g 'status-format[1]')" "$PL_R"
+
 echo "── click binding ──"
 fresh_server
 run bash "$ROOT/sessiontabs.tmux"
