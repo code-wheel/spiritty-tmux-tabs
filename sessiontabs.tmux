@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# tmux-sessiontabs TPM entry point: renders every session as a clickable
+# tab on its own status line, with optional per-session agent-state glyphs
+# from tmux-shepherd. Safe to run repeatedly (config reloads).
+# Must stay bash-3.2 compatible (macOS).
+
+CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/helpers.sh
+source "$CURRENT_DIR/scripts/helpers.sh"
+
+tmux_version_at_least() {
+    local want="$1" have
+    have=$(tmux -V | grep -oE '[0-9]+\.[0-9]+' | head -1)
+    [[ -n "$have" ]] || return 1
+    awk -v h="$have" -v w="$want" 'BEGIN { exit !(h + 0 >= w + 0) }'
+}
+
+# "bg=x,fg=y" -> "#[bg=x]#[fg=y]": comma-free style blocks, so a style can
+# sit inside a #{?,,} conditional without ending the argument early.
+style_blocks() {
+    local s="$1"
+    if [[ -n "$s" ]]; then printf '#[%s]' "${s//,/]#[}"; else printf '#[default]'; fi
+}
+
+wire_tabs() {
+    local line style current suffix fmt status
+    line=$(get_tmux_option "@sessiontabs_line" "1")
+    [[ "$line" =~ ^[1-4]$ ]] || line=1
+
+    style=$(style_blocks "$(get_tmux_option "@sessiontabs_style" "dim")")
+    current=$(style_blocks "$(get_tmux_option "@sessiontabs_current_style" "reverse")")
+
+    # Each tab can carry the worst agent state in that session, read from
+    # tmux-shepherd's cache. The script prints nothing when shepherd isn't
+    # around, so 'on' is a safe default.
+    suffix=""
+    if [[ "$(get_tmux_option "@sessiontabs_shepherd" "on")" == "on" ]]; then
+        suffix="#($CURRENT_DIR/scripts/session_state.sh '#{session_name}')"
+    fi
+
+    fmt="#[align=left]#{S:#[range=user|#{session_name}]"
+    fmt+="#{?#{==:#{session_name},#{client_session}},${current},${style}}"
+    fmt+=" #{session_name}${suffix} #[default]#[norange] }"
+    tmux set-option -g "status-format[$line]" "$fmt"
+
+    # The tab line has to exist: raise `status` to at least line+1 (a plain
+    # 'on' is one line). 'off' is respected — the user hid the bar.
+    status=$(get_tmux_option "status" "on")
+    case "$status" in
+        on|1)  tmux set-option -g status $((line + 1)) ;;
+        [2-5]) (( status <= line )) && tmux set-option -g status $((line + 1)) ;;
+    esac
+}
+
+# Clicking a tab switches to that session. Window-list / left / right
+# clicks keep tmux's default behavior. User ranges need tmux >= 3.4;
+# older tmux still renders the tabs, just not clickable.
+wire_click() {
+    [[ "$(get_tmux_option "@sessiontabs_click" "on")" == "on" ]] || return 0
+    tmux_version_at_least "3.4" || return 0
+    tmux bind-key -T root MouseDown1Status \
+        if-shell -F '#{||:#{==:#{mouse_status_range},window},#{||:#{==:#{mouse_status_range},left},#{==:#{mouse_status_range},right}}}' \
+        'select-window -t=' \
+        "run-shell \"$CURRENT_DIR/scripts/click.sh '#{mouse_status_range}'\""
+}
+
+wire_tabs
+wire_click

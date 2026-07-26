@@ -1,0 +1,2 @@
+# tmux-sessiontabs tips — for tmux-tips integration.
+click a session tab to switch sessions

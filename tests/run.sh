@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# tmux-sessiontabs test suite. Throwaway tmux servers, stubbed shepherd
+# cache — never touches a real session. Exit 0 = all green.
+
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOCK_NAME="sessiontabs-test-$$"
+SOCK_PATH="${TMUX_TMPDIR:-/tmp/tmux-$(id -u)}/$SOCK_NAME"
+WORK=$(mktemp -d)
+PASS=0 FAIL=0
+
+# Isolate the shepherd cache the state script reads.
+export XDG_CACHE_HOME="$WORK/cache"
+SHEP="$XDG_CACHE_HOME/tmux-shepherd"
+
+cleanup() {
+    tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+tt()  { TMUX="$SOCK_PATH,0,0" tmux "$@"; }
+run() { TMUX="$SOCK_PATH,0,0" "$@"; }
+
+fresh_server() {
+    tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+    rm -rf "$SHEP"
+    tmux -L "$SOCK_NAME" -f /dev/null new-session -d -x 200 -y 50
+}
+
+check() {  # check <description> <actual> <expected-substring>
+    local desc="$1" actual="$2" want="$3"
+    if [[ "$actual" == *"$want"* ]]; then
+        echo "ok   - $desc"; PASS=$((PASS+1))
+    else
+        echo "FAIL - $desc"
+        echo "       expected substring: $want"
+        echo "       actual: $actual"
+        FAIL=$((FAIL+1))
+    fi
+}
+
+check_not() {
+    local desc="$1" actual="$2" bad="$3"
+    if [[ "$actual" != *"$bad"* ]]; then
+        echo "ok   - $desc"; PASS=$((PASS+1))
+    else
+        echo "FAIL - $desc (found forbidden: $bad)"; FAIL=$((FAIL+1))
+    fi
+}
+
+echo "── sessiontabs.tmux wiring ──"
+fresh_server
+run bash "$ROOT/sessiontabs.tmux"
+out=$(tt show-options -g 'status-format[1]')
+check "tab loop wired on line 1" "$out" '#{S:'
+check "tabs are clickable ranges" "$out" 'range=user|#{session_name}'
+check "current session highlighted per client" "$out" 'client_session'
+check "shepherd state script in the loop" "$out" "session_state.sh"
+check "status raised to two lines" "$(tt show-options -g status)" "status 2"
+
+run bash "$ROOT/sessiontabs.tmux"
+check "reload is idempotent (status stays 2)" "$(tt show-options -g status)" "status 2"
+
+fresh_server
+tt set -g @sessiontabs_line 2
+run bash "$ROOT/sessiontabs.tmux"
+check "custom line honored" "$(tt show-options -g 'status-format[2]')" '#{S:'
+check "status raised past custom line" "$(tt show-options -g status)" "status 3"
+
+fresh_server
+tt set -g status off
+run bash "$ROOT/sessiontabs.tmux"
+check "status off is respected" "$(tt show-options -g status)" "status off"
+
+fresh_server
+tt set -g @sessiontabs_style 'bg=red,fg=blue'
+run bash "$ROOT/sessiontabs.tmux"
+out=$(tt show-options -g 'status-format[1]')
+check "comma style split into blocks" "$out" '#[bg=red]#[fg=blue]'
+
+fresh_server
+tt set -g @sessiontabs_shepherd off
+run bash "$ROOT/sessiontabs.tmux"
+check_not "shepherd off: no state script" "$(tt show-options -g 'status-format[1]')" "session_state.sh"
+
+echo "── click binding ──"
+fresh_server
+run bash "$ROOT/sessiontabs.tmux"
+out=$(tt list-keys -T root | grep MouseDown1Status)
+check "click handler bound" "$out" "click.sh"
+check "window clicks keep default" "$out" "select-window"
+
+fresh_server
+tt set -g @sessiontabs_click off
+run bash "$ROOT/sessiontabs.tmux"
+check_not "click off: binding untouched" "$(tt list-keys -T root | grep MouseDown1Status)" "click.sh"
+
+echo "── session_state.sh ──"
+mkdir -p "$SHEP"
+printf 'PANE STATE WHY\nmysess:1.1 waiting question\nother:1.1 error crashed\n' > "$SHEP/last_report"
+echo 1000 > "$SHEP/last_check"
+check "waiting session: hourglass (even tick)" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " ⏳"
+check "waiting session: hourglass flips (odd tick)" "$(SESSIONTABS_NOW=1005 "$ROOT/scripts/session_state.sh" mysess)" " ⌛"
+check "error session: cross" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" other)" " ✖"
+check "unlisted session: empty" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" nosuch)]" "[]"
+
+printf 'PANE STATE WHY\nmysess:1.1 waiting q\nmysess:2.1 error boom\n' > "$SHEP/last_report"
+check "error outranks waiting in one session" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " ✖"
+
+printf 'PANE STATE WHY\nmysess:1.1 working busy\n' > "$SHEP/last_report"
+check "working only: calm tab" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+
+printf 'PANE STATE WHY\nmysess:1.1 spinning circling\n' > "$SHEP/last_report"
+check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " 🔄"
+
+printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
+check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+
+rm -rf "$SHEP"
+check "no shepherd cache: empty" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+
+echo
+echo "════════════════════════════"
+echo "PASS: $PASS   FAIL: $FAIL"
+(( FAIL == 0 ))

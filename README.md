@@ -1,0 +1,76 @@
+# tmux-sessiontabs
+
+**Every session, one glance, one click.** A tmux plugin that renders all
+your sessions as a Chrome-style tab strip on its own status line — the
+session you're in highlighted, every other one a click away.
+
+```
+line 0:   [3] 1:api* 2:worker          ← windows of the current session
+line 1:    api   experiments ⏳  blog   ← every session; click to switch
+```
+
+- **Native and free.** The strip is a pure tmux format string (`#{S:}`
+  loop) — no polling, no background process. Clicks use tmux's
+  user-defined status ranges.
+- **Per-client highlight.** Each attached client sees *its own* session
+  highlighted — two terminals attached to different sessions each get the
+  right tab lit.
+- **Agent state on the tabs** (optional, on by default) — if
+  [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) is running,
+  each tab carries the worst agent state in that session: `⏳` an agent is
+  waiting for you, `🔄` spinning without progress, `✖` error, `✔` done.
+  You see that *another* session needs you without leaving this one.
+  Costs a cached file read; prints nothing if shepherd isn't installed.
+
+## Install
+
+Requires [TPM](https://github.com/tmux-plugins/tpm) and tmux ≥ 3.2
+(clickable tabs need ≥ 3.4; older tmux still renders the strip).
+
+```tmux
+set -g @plugin 'YOURUSER/tmux-sessiontabs'
+```
+
+Press `prefix + I`. The tab strip appears on status line 1; the plugin
+raises `status` to 2 if needed (an explicit `status off` is respected).
+
+## Options
+
+Defaults shown:
+
+```tmux
+set -g @sessiontabs_line '1'                # which status-format line (1-4)
+set -g @sessiontabs_style 'dim'             # inactive tabs; any tmux style,
+                                            # commas fine: 'bg=#3b4252,fg=#81a1c1'
+set -g @sessiontabs_current_style 'reverse' # this client's session
+set -g @sessiontabs_shepherd 'on'           # agent-state glyphs from tmux-shepherd
+set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4)
+```
+
+The defaults (`dim` / `reverse`) follow whatever status bar theme you
+already have; set explicit colors for a stronger tab look.
+
+## Clicking
+
+The plugin binds `MouseDown1Status` with a guard: clicks on the window
+list, `status-left`, and `status-right` keep tmux's default behavior;
+only clicks landing on a session tab switch sessions. Set
+`@sessiontabs_click off` if you manage that binding yourself.
+
+## Pairs well with
+
+- [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) — the tab
+  glyphs come from its cache (`~/.cache/tmux-shepherd/`), refreshed on its
+  watch interval and hidden automatically when the watcher goes stale.
+- [tmux-tips](https://github.com/YOURUSER/tmux-tips) — this repo ships a
+  `tips.txt` so the tab-strip hotkeys can appear in your tips rotation.
+
+## Development
+
+```sh
+tests/run.sh    # stub caches, throwaway tmux servers
+```
+
+## License
+
+[MIT](LICENSE)
