@@ -72,6 +72,23 @@ if (( rank > 0 && spark_n > 0 )); then
     fi
 fi
 
+# The working animation follows the OUTPUT: only animate when some agent
+# in the session produced output in the latest tick.
+live=0
+if (( rank == 1 )); then
+    while read -r pane state _; do
+        [[ "$pane" == "PANE" || -z "$pane" ]] && continue
+        [[ "${pane%%:*}" == "$session" ]] || continue
+        ts=$(tmux display-message -p -t "$pane" '#{window_activity}' 2>/dev/null || echo "")
+        if [[ "$ts" =~ ^[0-9]+$ ]] && (( ts > 0 )); then
+            (( now - ts <= 4 )) && live=1
+        else
+            a=$(cat "$CACHE_DIR/act-$(san "$pane")" 2>/dev/null || echo "")
+            [[ -n "$a" && "${a: -1}" != "0" ]] && live=1
+        fi
+    done < "$REPORT"
+fi
+
 period=$(frame_period)
 
 case "$rank" in
@@ -79,5 +96,7 @@ case "$rank" in
     4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now" "$period")${spark}" ;;
     3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now" "$period")${spark}" ;;
     2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now" "$period")${spark}" ;;
-    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now" "$period")${spark}" ;;
+    1) g=$(get_tmux_option "@shepherd_glyph_working" "◐ ◓ ◑ ◒")
+       if (( live )); then g=$(glyph_frame "$g" "$now" "$period"); else g=${g%% *}; fi
+       printf ' %s%s' "$g" "$spark" ;;
 esac
