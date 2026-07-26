@@ -62,10 +62,21 @@ wire_tabs() {
         suffix="#{@sessiontabs_state}"
     fi
 
-    local body=" #{session_name}${suffix} "
-    fmt="${updater}#[align=left]#{S:#[range=user|#{session_name}]"
-    fmt+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
-    fmt+="#[default]#[norange] }"
+    local body=" #{session_name}${suffix} " tab first
+    tab="#[range=user|#{session_name}]"
+    tab+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
+    tab+="#[default]#[norange] "
+    # @sessiontabs_first pins one session's tab to the front (a dashboard
+    # or table-of-contents session) regardless of name order: one #{S:}
+    # loop renders only that session, a second renders everyone else.
+    first=$(get_tmux_option "@sessiontabs_first" "")
+    if [[ -n "$first" ]]; then
+        fmt="${updater}#[align=left]"
+        fmt+="#{S:#{?#{==:#{session_name},${first}},${tab},}}"
+        fmt+="#{S:#{?#{==:#{session_name},${first}},,${tab}}}"
+    else
+        fmt="${updater}#[align=left]#{S:${tab}}"
+    fi
     tmux set-option -g "status-format[$line]" "$fmt"
 
     # The tab line has to exist: raise `status` to at least line+1 (a plain

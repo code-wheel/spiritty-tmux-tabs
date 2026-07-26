@@ -86,6 +86,23 @@ run bash "$ROOT/sessiontabs.tmux"
 check_not "shepherd off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
 check_not "shepherd off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
 
+echo "── @sessiontabs_first: pinned table-of-contents tab ──"
+fresh_server
+tmux -L "$SOCK_NAME" new-session -d -s zzz
+tt set -g @sessiontabs_first "zzz"
+run bash "$ROOT/sessiontabs.tmux"
+fmtv=$(tt show-options -g 'status-format[1]')
+check "pin renders two loops" "$(grep -o '#{S:' <<< "$fmtv" | wc -l | tr -d ' ')" "2"
+check "pin matches the named session" "$fmtv" '==:#{session_name},zzz'
+out=$(tt display -p '#{E:status-format[1]}')
+ordered=0; [[ "$out" == *"zzz"*" 0 "* ]] && ordered=1
+check "pinned tab renders before name order" "$ordered" "1"
+tt set -g @sessiontabs_first ""
+run bash "$ROOT/sessiontabs.tmux"
+check "unset: single loop again" \
+    "$(tt show-options -g 'status-format[1]' | grep -o '#{S:' | wc -l | tr -d ' ')" "1"
+tmux -L "$SOCK_NAME" kill-session -t zzz
+
 echo "── update_states.sh ──"
 fresh_server
 mkdir -p "$SHEP"
