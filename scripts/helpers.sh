@@ -49,3 +49,6 @@ style_bg() {
     done
     printf '%s' "$out"
 }
+
+# Keep in sync with tmux-shepherd's helpers.sh.
+san() { printf '%s' "${1//[^a-zA-Z0-9_.-]/_}"; }

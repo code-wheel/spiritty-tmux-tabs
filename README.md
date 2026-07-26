@@ -51,6 +51,9 @@ set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4
 set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
                                             # needs a Nerd/Powerline font and
                                             # explicit bg= in both tab styles
+set -g @sessiontabs_spark '0'               # activity-sparkline ticks on each
+                                            # tab (session's agents max-merged;
+                                            # '0' disables)
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you

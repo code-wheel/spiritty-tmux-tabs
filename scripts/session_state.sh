@@ -36,12 +36,48 @@ while read -r pane state _; do
     esac
 done < "$REPORT"
 
+# Tab sparkline: the session's agents' activity rings, max-merged and
+# rendered as block chars ("@sessiontabs_spark" ticks; 0 = off).
+spark=""
+spark_n=$(get_tmux_option "@sessiontabs_spark" "0")
+[[ "$spark_n" =~ ^[0-9]+$ ]] || spark_n=0
+if (( rank > 0 && spark_n > 0 )); then
+    merged=""
+    while read -r pane state _; do
+        [[ "$pane" == "PANE" || -z "$pane" ]] && continue
+        [[ "${pane%%:*}" == "$session" ]] || continue
+        act=$(cat "$CACHE_DIR/act-$(san "$pane")" 2>/dev/null || echo "")
+        act="000000000000000000000000${act}"
+        act=${act:$(( ${#act} - spark_n ))}
+        if [[ -z "$merged" ]]; then
+            merged=$act
+        else
+            m=""
+            for (( j = 0; j < spark_n; j++ )); do
+                a=${act:j:1}; b=${merged:j:1}
+                if (( a > b )); then m+=$a; else m+=$b; fi
+            done
+            merged=$m
+        fi
+    done < "$REPORT"
+    if [[ -n "$merged" ]]; then
+        blocks=""
+        for (( j = 0; j < ${#merged}; j++ )); do
+            case "${merged:j:1}" in
+                0) blocks+="▁" ;; 1) blocks+="▂" ;; 2) blocks+="▃" ;; 3) blocks+="▄" ;;
+                4) blocks+="▅" ;; 5) blocks+="▆" ;; 6) blocks+="▇" ;; *) blocks+="█" ;;
+            esac
+        done
+        spark=" $blocks"
+    fi
+fi
+
 period=$(frame_period)
 
 case "$rank" in
-    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_error"    "✖")" "$now" "$period")" ;;
-    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now" "$period")" ;;
-    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now" "$period")" ;;
-    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now" "$period")" ;;
-    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now" "$period")" ;;
+    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_error"    "✖")" "$now" "$period")${spark}" ;;
+    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now" "$period")${spark}" ;;
+    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now" "$period")${spark}" ;;
+    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now" "$period")${spark}" ;;
+    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now" "$period")${spark}" ;;
 esac

@@ -153,6 +153,18 @@ check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/
 printf 'PANE STATE WHY\nmysess:1.1 done finished\n' > "$SHEP/last_report"
 check "done session: green checkmark" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
 
+echo "── tab sparklines ──"
+tt set -g @sessiontabs_spark 4
+printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
+printf '0730' > "$SHEP/act-mysess_1.1"
+check "session sparkline on the tab" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ❓ ▁█▄▁"
+printf 'PANE STATE WHY\nmysess:1.1 working a\nmysess:2.1 working b\n' > "$SHEP/last_report"
+printf '0202' > "$SHEP/act-mysess_1.1"
+printf '0033' > "$SHEP/act-mysess_2.1"
+check "multi-agent rings max-merged" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "▁▃▄▄"
+tt set -gu @sessiontabs_spark
+rm -f "$SHEP"/act-*
+
 printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
 check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
