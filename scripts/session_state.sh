@@ -37,9 +37,9 @@ while read -r pane state _; do
 done < "$REPORT"
 
 case "$rank" in
-    5) printf ' #[fg=red]%s'   "$(get_tmux_option "@shepherd_glyph_error"    "✖")" ;;
-    4) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" ;;
-    3) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" ;;
-    2) printf ' #[fg=green]%s' "$(get_tmux_option "@shepherd_glyph_done"     "✔")" ;;
-    1) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_working"  "∞")" ;;
+    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_error"    "✖")" "$now")" ;;
+    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now")" ;;
+    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now")" ;;
+    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now")" ;;
+    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now")" ;;
 esac

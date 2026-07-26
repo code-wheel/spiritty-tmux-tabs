@@ -97,7 +97,7 @@ check "option set from shepherd cache" "$(tt show-options -t "$SESS" @sessiontab
 check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ❓|"
 printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "working session shows the working glyph" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ∞|"
+check "working session shows the working glyph" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ◐|"
 tt set -g @shepherd_glyph_working '⚙'
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
 check "shared glyph option honored on tabs" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⚙|"
@@ -130,7 +130,7 @@ printf 'PANE STATE WHY\nmysess:1.1 working busy\nmysess:2.1 done fin\n' > "$SHEP
 check "done outranks working" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
 
 printf 'PANE STATE WHY\nmysess:1.1 working busy\n' > "$SHEP/last_report"
-check "working session: infinity" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ∞"
+check "working session: portal frame" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ◐"
 
 printf 'PANE STATE WHY\nmysess:1.1 spinning circling\n' > "$SHEP/last_report"
 check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " 🔄"

@@ -17,7 +17,7 @@ line 1:    api   experiments ❓  blog   ← every session; click to switch
   right tab lit.
 - **Agent state on the tabs** (optional, on by default) — if
   [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) is running,
-  every tab with agents carries the worst state in that session: `∞`
+  every tab with agents carries the worst state in that session: `◐`
   working, `❓` an agent needs you, `🔄` spinning without progress, `✖`
   error (red), `✔` answered (green). You see that *another* session needs
   you without leaving this one. Glyphs follow the shared

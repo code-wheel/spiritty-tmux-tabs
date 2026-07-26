@@ -24,3 +24,13 @@ expand_path() {
         *)     echo "$p" ;;
     esac
 }
+
+# Pick the clock frame from a space-separated frame list (keep in sync
+# with tmux-shepherd's helpers.sh — shared animation convention).
+glyph_frame() {  # <frames> [now]
+    # shellcheck disable=SC2206  # word-splitting the frames is the point
+    local f=($1) now
+    (( ${#f[@]} <= 1 )) && { printf '%s' "$1"; return; }
+    now=${2:-$(date +%s)}
+    printf '%s' "${f[$(( (now / 15) % ${#f[@]} ))]}"
+}
