@@ -1,2 +1,3 @@
 # tmux-sessiontabs tips — for tmux-tips integration.
 click a session tab to switch sessions
+right-click a session tab  agent details; click an entry to jump

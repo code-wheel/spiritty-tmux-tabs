@@ -24,7 +24,9 @@ if [[ -f "$REPORT" ]]; then
         win=${pane%.*}
         label=$(tmux display-message -p -t "$pane" '#{window_name}' 2>/dev/null)
         [[ -n "$label" ]] || label="$pane"
-        args+=("$label  [$state]  $reason" "" \
+        label="${label%% · *}"   # base name; the task label is added from the cache
+        d=$(cat "$CACHE_DIR/desc-$(san "$pane")" 2>/dev/null || echo "")
+        args+=("$label${d:+ — $d}  [$state]  $reason" "" \
                "run-shell \"tmux switch-client -t '$session' ; tmux select-window -t '$win'\"")
     done < "$REPORT"
 fi
