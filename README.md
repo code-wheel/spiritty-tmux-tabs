@@ -37,6 +37,15 @@ set -g @plugin 'YOURUSER/tmux-sessiontabs'
 Press `prefix + I`. The tab strip appears on status line 1; the plugin
 raises `status` to 2 if needed (an explicit `status off` is respected).
 
+> **Control-mode clients** (iTerm2's `tmux -CC` integration, rootshell,
+> and other apps with a "tmux mode") never render tmux's status bar —
+> they draw their own native frame from tmux's window list, so the tab
+> strip only appears in regular terminal clients. Attach with a plain
+> `tmux attach` from those apps to get the strip. Pairing with
+> tmux-shepherd's `@shepherd_titles label` puts agent state and task
+> labels into *window names*, which control-mode apps do display in
+> their native tabs.
+
 ## Options
 
 Defaults shown:
