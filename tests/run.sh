@@ -130,6 +130,25 @@ tt set -g @sessiontabs_click off
 run bash "$ROOT/sessiontabs.tmux"
 check_not "click off: binding untouched" "$(tt list-keys -T root | grep MouseDown1Status)" "click.sh"
 
+echo "── right-click info menu ──"
+fresh_server
+run bash "$ROOT/sessiontabs.tmux"
+check "info menu bound on right-click" "$(tt list-keys -T root | grep MouseDown3Status)" "tab_menu.sh"
+fresh_server
+tt set -g @sessiontabs_info off
+run bash "$ROOT/sessiontabs.tmux"
+check_not "info off: right-click untouched" "$(tt list-keys -T root | grep MouseDown3Status)" "tab_menu.sh"
+mkdir -p "$SHEP"
+printf 'PANE STATE WHY\nmysess:1.1 waiting question for you\nother:1.1 working busy\n' > "$SHEP/last_report"
+out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
+check "menu row carries state and reason" "$out" "[waiting]  question for you"
+check "menu jump targets the session" "$out" "switch-client -t 'mysess'"
+check_not "other sessions' agents excluded" "$out" "busy"
+check "window/left/right ranges ignored" "[$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" window)]" "[]"
+rm -rf "$SHEP"
+out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
+check "no shepherd: friendly empty row" "$out" "no watched agents"
+
 echo "── session_state.sh ──"
 mkdir -p "$SHEP"
 printf 'PANE STATE WHY\nmysess:1.1 waiting question\nother:1.1 error crashed\n' > "$SHEP/last_report"

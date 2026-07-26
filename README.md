@@ -54,6 +54,10 @@ set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
 set -g @sessiontabs_spark '0'               # activity-sparkline ticks on each
                                             # tab (session's agents max-merged;
                                             # '0' disables)
+set -g @sessiontabs_info 'on'               # right-click a tab: menu of its
+                                            # agents with state + reason (the
+                                            # closest tmux gets to a tooltip);
+                                            # pick one to jump to it
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you

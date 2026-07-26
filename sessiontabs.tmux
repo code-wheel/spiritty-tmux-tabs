@@ -89,5 +89,17 @@ wire_click() {
         "run-shell \"$CURRENT_DIR/scripts/click.sh '#{mouse_status_range}'\""
 }
 
+# Right-click a tab for the closest thing tmux has to a browser tooltip:
+# a menu of that session's agents with state + the classifier's reason;
+# picking one jumps to it. (Replaces tmux's stock status right-click menu
+# on the tab line; @sessiontabs_info off restores the default.)
+wire_info() {
+    [[ "$(get_tmux_option "@sessiontabs_info" "on")" == "on" ]] || return 0
+    tmux_version_at_least "3.4" || return 0
+    tmux bind-key -T root MouseDown3Status \
+        run-shell "$CURRENT_DIR/scripts/tab_menu.sh '#{mouse_status_range}'"
+}
+
 wire_tabs
 wire_click
+wire_info
