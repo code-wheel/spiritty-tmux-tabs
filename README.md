@@ -6,7 +6,7 @@ session you're in highlighted, every other one a click away.
 
 ```
 line 0:   [3] 1:api* 2:worker          ← windows of the current session
-line 1:    api   experiments ⏳  blog   ← every session; click to switch
+line 1:    api   experiments ❓  blog   ← every session; click to switch
 ```
 
 - **Native and free.** The strip is a pure tmux format string (`#{S:}`
@@ -17,10 +17,13 @@ line 1:    api   experiments ⏳  blog   ← every session; click to switch
   right tab lit.
 - **Agent state on the tabs** (optional, on by default) — if
   [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) is running,
-  each tab carries the worst agent state in that session: `⏳` an agent is
-  waiting for you, `🔄` spinning without progress, `✖` error, `✔` done.
-  You see that *another* session needs you without leaving this one.
-  Costs a cached file read; prints nothing if shepherd isn't installed.
+  every tab with agents carries the worst state in that session: `∞`
+  working, `❓` an agent needs you, `🔄` spinning without progress, `✖`
+  error (red), `✔` answered (green). You see that *another* session needs
+  you without leaving this one. Glyphs follow the shared
+  `@shepherd_glyph_*` options, so tabs, segment, and window titles always
+  agree. Costs a cached file read; prints nothing if shepherd isn't
+  installed.
 
 ## Install
 

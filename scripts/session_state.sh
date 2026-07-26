@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Worst agent state in one session, as a glyph — read from tmux-shepherd's
-# cache (a file read, never an LLM call). Prints nothing when shepherd
-# isn't installed, its watcher is stale, or the session's agents are just
-# working — tabs stay calm unless something needs a human.
+# cache (a file read, never an LLM call). Every session with agents shows
+# its state, working included; sessions without agents stay blank. Glyphs
+# come from the shared @shepherd_glyph_* options (same names and defaults
+# as tmux-shepherd), so tabs, segment, and titles always agree.
 # Must stay bash-3.2 compatible (macOS).
+
+CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/helpers.sh
+source "$CURRENT_DIR/helpers.sh"
 
 session="$1"
 [[ -n "$session" ]] || exit 0
@@ -17,21 +22,24 @@ LAST="$CACHE_DIR/last_check"
 now=${SESSIONTABS_NOW:-$(date +%s)}
 (( now - $(cat "$LAST") <= 900 )) || exit 0
 
-best=""
+# Attention rank: error > spinning > waiting > done > working.
+rank=0
 while read -r pane state _; do
     [[ "$pane" == "PANE" || -z "$pane" ]] && continue
     [[ "${pane%%:*}" == "$session" ]] || continue
     case "$state" in
-        error)    best="error" ;;
-        spinning) [[ "$best" != "error" ]] && best="spinning" ;;
-        waiting)  [[ "$best" != "error" && "$best" != "spinning" ]] && best="waiting" ;;
-        done)     [[ -z "$best" ]] && best="done" ;;
+        error)    (( rank < 5 )) && rank=5 ;;
+        spinning) (( rank < 4 )) && rank=4 ;;
+        waiting)  (( rank < 3 )) && rank=3 ;;
+        done)     (( rank < 2 )) && rank=2 ;;
+        working)  (( rank < 1 )) && rank=1 ;;
     esac
 done < "$REPORT"
 
-case "$best" in
-    error)    printf ' ✖' ;;
-    spinning) printf ' 🔄' ;;
-    waiting)  if (( (now / 15) % 2 )); then printf ' ⌛'; else printf ' ⏳'; fi ;;
-    done)     printf ' #[fg=green]✔' ;;
+case "$rank" in
+    5) printf ' #[fg=red]%s'   "$(get_tmux_option "@shepherd_glyph_error"    "✖")" ;;
+    4) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" ;;
+    3) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" ;;
+    2) printf ' #[fg=green]%s' "$(get_tmux_option "@shepherd_glyph_done"     "✔")" ;;
+    1) printf ' %s'            "$(get_tmux_option "@shepherd_glyph_working"  "∞")" ;;
 esac

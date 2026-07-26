@@ -93,11 +93,15 @@ SESS=$(tt display -p '#{session_name}')
 printf 'PANE STATE WHY\n%s:1.1 waiting question\n' "$SESS" > "$SHEP/last_report"
 echo 1000 > "$SHEP/last_check"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "option set from shepherd cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "⏳"
-check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⏳|"
+check "option set from shepherd cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
+check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ❓|"
 printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "calm state clears the option" "[$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')]" "[$SESS|]"
+check "working session shows the working glyph" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ∞|"
+tt set -g @shepherd_glyph_working '⚙'
+SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
+check "shared glyph option honored on tabs" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⚙|"
+tt set -gu @shepherd_glyph_working
 
 echo "── click binding ──"
 fresh_server
@@ -115,28 +119,30 @@ echo "── session_state.sh ──"
 mkdir -p "$SHEP"
 printf 'PANE STATE WHY\nmysess:1.1 waiting question\nother:1.1 error crashed\n' > "$SHEP/last_report"
 echo 1000 > "$SHEP/last_check"
-check "waiting session: hourglass (even tick)" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " ⏳"
-check "waiting session: hourglass flips (odd tick)" "$(SESSIONTABS_NOW=1005 "$ROOT/scripts/session_state.sh" mysess)" " ⌛"
-check "error session: cross" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" other)" " ✖"
-check "unlisted session: empty" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" nosuch)]" "[]"
+check "waiting session: help icon" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ❓"
+check "error session: red cross" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" other)" "#[fg=red]✖"
+check "unlisted session: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" nosuch)]" "[]"
 
 printf 'PANE STATE WHY\nmysess:1.1 waiting q\nmysess:2.1 error boom\n' > "$SHEP/last_report"
-check "error outranks waiting in one session" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " ✖"
+check "error outranks waiting in one session" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=red]✖"
+
+printf 'PANE STATE WHY\nmysess:1.1 working busy\nmysess:2.1 done fin\n' > "$SHEP/last_report"
+check "done outranks working" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
 
 printf 'PANE STATE WHY\nmysess:1.1 working busy\n' > "$SHEP/last_report"
-check "working only: calm tab" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+check "working session: infinity" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ∞"
 
 printf 'PANE STATE WHY\nmysess:1.1 spinning circling\n' > "$SHEP/last_report"
-check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" " 🔄"
+check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " 🔄"
 
 printf 'PANE STATE WHY\nmysess:1.1 done finished\n' > "$SHEP/last_report"
-check "done session: green checkmark" "$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
+check "done session: green checkmark" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
 
 printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
-check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
 rm -rf "$SHEP"
-check "no shepherd cache: empty" "[$(SESSIONTABS_NOW=1020 "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+check "no shepherd cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
 echo
 echo "════════════════════════════"
