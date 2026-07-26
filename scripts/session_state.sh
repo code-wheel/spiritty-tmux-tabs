@@ -36,10 +36,12 @@ while read -r pane state _; do
     esac
 done < "$REPORT"
 
+period=$(frame_period)
+
 case "$rank" in
-    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_error"    "✖")" "$now")" ;;
-    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now")" ;;
-    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now")" ;;
-    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now")" ;;
-    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now")" ;;
+    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_error"    "✖")" "$now" "$period")" ;;
+    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_spinning" "🔄")" "$now" "$period")" ;;
+    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_waiting"  "❓")" "$now" "$period")" ;;
+    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_done"     "✔")" "$now" "$period")" ;;
+    1) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@shepherd_glyph_working"  "◐ ◓ ◑ ◒")" "$now" "$period")" ;;
 esac

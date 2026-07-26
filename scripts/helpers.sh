@@ -27,10 +27,16 @@ expand_path() {
 
 # Pick the clock frame from a space-separated frame list (keep in sync
 # with tmux-shepherd's helpers.sh — shared animation convention).
-glyph_frame() {  # <frames> [now]
+glyph_frame() {  # <frames> [now] [seconds-per-frame]
     # shellcheck disable=SC2206  # word-splitting the frames is the point
-    local f=($1) now
+    local f=($1) now period
     (( ${#f[@]} <= 1 )) && { printf '%s' "$1"; return; }
     now=${2:-$(date +%s)}
-    printf '%s' "${f[$(( (now / 15) % ${#f[@]} ))]}"
+    period=${3:-15}
+    [[ "$period" =~ ^[0-9]+$ && "$period" -ge 1 ]] || period=15
+    printf '%s' "${f[$(( (now / period) % ${#f[@]} ))]}"
+}
+
+frame_period() {
+    get_tmux_option "@shepherd_frame_seconds" "$(get_tmux_option "status-interval" "15")"
 }
