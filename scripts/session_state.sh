@@ -23,7 +23,10 @@ now=${SESSIONTABS_NOW:-$(date +%s)}
 (( now - $(cat "$LAST") <= 900 )) || exit 0
 
 # Attention rank: error > spinning > waiting > done > working.
+# A done that has been SEEN (tmux-aquarium's unread marker cleared) does
+# not earn the green.
 rank=0
+unseen_done=0
 while read -r pane state _; do
     [[ "$pane" == "PANE" || -z "$pane" ]] && continue
     [[ "${pane%%:*}" == "$session" ]] || continue
@@ -31,7 +34,8 @@ while read -r pane state _; do
         error)    (( rank < 5 )) && rank=5 ;;
         spinning) (( rank < 4 )) && rank=4 ;;
         waiting)  (( rank < 3 )) && rank=3 ;;
-        done)     (( rank < 2 )) && rank=2 ;;
+        done)     (( rank < 2 )) && rank=2
+                  [[ -f "$CACHE_DIR/seen-$(san "$pane")" ]] || unseen_done=1 ;;
         working)  (( rank < 1 )) && rank=1 ;;
     esac
 done < "$REPORT"
@@ -103,7 +107,11 @@ case "$rank" in
     5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_error"    "✖")" "$now" "$period")${spark}" ;;
     4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_spinning" "🔄")" "$now" "$period")${spark}" ;;
     3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_waiting"  "❓")" "$now" "$period")${spark}" ;;
-    2) printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_done"     "✔")" "$now" "$period")${spark}" ;;
+    2) if (( unseen_done )); then
+           printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_done" "✔")" "$now" "$period")${spark}"
+       else
+           printf ' %s' "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_done" "✔")" "$now" "$period")${spark}"
+       fi ;;
     1) g=$(get_tmux_option "@aquarium_glyph_working" "◐ ◓ ◑ ◒")
        if (( live )); then g=$(glyph_frame "$g" "$now" "$period"); else g=${g%% *}; fi
        printf ' %s%s' "$g" "$spark" ;;
