@@ -71,6 +71,10 @@ set -g @sessiontabs_first ''                # pin this session's tab to the
                                             # front regardless of name order —
                                             # e.g. tmux-shepherd's 'dashboard'
                                             # session as a table of contents
+set -g @sessiontabs_exclude ''              # hide this session's tab entirely
+                                            # — e.g. tmux-shepherd's viewer
+                                            # session, which must never be
+                                            # entered from inside itself
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you

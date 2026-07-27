@@ -62,10 +62,17 @@ wire_tabs() {
         suffix="#{@sessiontabs_state}"
     fi
 
-    local body=" #{session_name}${suffix} " tab first
+    local body=" #{session_name}${suffix} " tab first exclude
     tab="#[range=user|#{session_name}]"
     tab+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
     tab+="#[default]#[norange] "
+    # @sessiontabs_exclude hides one session's tab entirely — e.g. a
+    # tmux-shepherd viewer session, which must never be entered from
+    # inside its own nested client.
+    exclude=$(get_tmux_option "@sessiontabs_exclude" "")
+    if [[ -n "$exclude" ]]; then
+        tab="#{?#{==:#{session_name},${exclude}},,${tab}}"
+    fi
     # @sessiontabs_first pins one session's tab to the front (a dashboard
     # or table-of-contents session) regardless of name order: one #{S:}
     # loop renders only that session, a second renders everyone else.

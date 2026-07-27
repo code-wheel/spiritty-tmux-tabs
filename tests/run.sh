@@ -103,6 +103,18 @@ check "tab spark renders the turn tick" "$state" "✓"
 check "max-merge keeps the higher neighbor" "$state" "▄"
 tt set -g @sessiontabs_spark 0
 
+echo "── @sessiontabs_exclude: a session with no tab ──"
+fresh_server
+tmux -L "$SOCK_NAME" new-session -d -s zhidden
+tt set -g @sessiontabs_exclude "zhidden"
+run bash "$ROOT/sessiontabs.tmux"
+check "exclude conditional wraps the tab" \
+    "$(tt show-options -g 'status-format[1]')" '==:#{session_name},zhidden},,'
+out=$(tt display -p '#{E:status-format[1]}')
+check_not "excluded session renders no tab" "$out" "zhidden"
+tt set -gu @sessiontabs_exclude
+tmux -L "$SOCK_NAME" kill-session -t zhidden
+
 echo "── @sessiontabs_first: pinned table-of-contents tab ──"
 fresh_server
 tmux -L "$SOCK_NAME" new-session -d -s zzz
