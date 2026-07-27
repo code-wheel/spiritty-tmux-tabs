@@ -26,7 +26,7 @@ expand_path() {
 }
 
 # Pick the clock frame from a space-separated frame list (keep in sync
-# with tmux-shepherd's helpers.sh — shared animation convention).
+# with tmux-aquarium's helpers.sh — shared animation convention).
 glyph_frame() {  # <frames> [now] [seconds-per-frame]
     # shellcheck disable=SC2206  # word-splitting the frames is the point
     local f=($1) now period
@@ -38,7 +38,7 @@ glyph_frame() {  # <frames> [now] [seconds-per-frame]
 }
 
 frame_period() {
-    get_tmux_option "@shepherd_frame_seconds" "$(get_tmux_option "status-interval" "15")"
+    get_tmux_option "@aquarium_frame_seconds" "$(get_tmux_option "status-interval" "15")"
 }
 
 # Extract the bg=... value from a comma-separated style string, if any.
@@ -50,12 +50,12 @@ style_bg() {
     printf '%s' "$out"
 }
 
-# Keep in sync with tmux-shepherd's helpers.sh.
+# Keep in sync with tmux-aquarium's helpers.sh.
 san() { printf '%s' "${1//[^a-zA-Z0-9_.-]/_}"; }
 
 # Sparkline ring chars: digits 0-7 are activity levels; letters a-h are
 # the same levels flagged as a TURN TICK (an answer landed that tick) —
-# tmux-shepherd's watcher writes them, sparks render them as ✓.
+# tmux-aquarium's watcher writes them, sparks render them as ✓.
 spark_val() {  # ring char -> activity level 0-7
     case "$1" in
         [0-7]) printf '%s' "$1" ;;

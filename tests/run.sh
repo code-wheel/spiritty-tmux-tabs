@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tmux-sessiontabs test suite. Throwaway tmux servers, stubbed shepherd
+# tmux-sessiontabs test suite. Throwaway tmux servers, stubbed aquarium
 # cache — never touches a real session. Exit 0 = all green.
 
 set -u
@@ -9,9 +9,9 @@ SOCK_PATH="${TMUX_TMPDIR:-/tmp/tmux-$(id -u)}/$SOCK_NAME"
 WORK=$(mktemp -d)
 PASS=0 FAIL=0
 
-# Isolate the shepherd cache the state script reads.
+# Isolate the aquarium cache the state script reads.
 export XDG_CACHE_HOME="$WORK/cache"
-SHEP="$XDG_CACHE_HOME/tmux-shepherd"
+SHEP="$XDG_CACHE_HOME/tmux-aquarium"
 
 cleanup() {
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
@@ -81,10 +81,10 @@ out=$(tt show-options -g 'status-format[1]')
 check "comma style split into blocks" "$out" '#[bg=red]#[fg=blue]'
 
 fresh_server
-tt set -g @sessiontabs_shepherd off
+tt set -g @sessiontabs_aquarium off
 run bash "$ROOT/sessiontabs.tmux"
-check_not "shepherd off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
-check_not "shepherd off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
+check_not "aquarium off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
+check_not "aquarium off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
 
 echo "── sparkline turn ticks on tabs ──"
 fresh_server
@@ -139,15 +139,15 @@ SESS=$(tt display -p '#{session_name}')
 printf 'PANE STATE WHY\n%s:1.1 waiting question\n' "$SESS" > "$SHEP/last_report"
 echo 1000 > "$SHEP/last_check"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "option set from shepherd cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
+check "option set from aquarium cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
 check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ❓|"
 printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
 check "working session shows the working glyph" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ◐|"
-tt set -g @shepherd_glyph_working '⚙'
+tt set -g @aquarium_glyph_working '⚙'
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
 check "shared glyph option honored on tabs" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⚙|"
-tt set -gu @shepherd_glyph_working
+tt set -gu @aquarium_glyph_working
 
 echo "── powerline separators ──"
 PL_R=$'\xee\x82\xb0'   # U+E0B0 solid right edge
@@ -195,7 +195,7 @@ check_not "other sessions' agents excluded" "$out" "busy"
 check "window/left/right ranges ignored" "[$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" window)]" "[]"
 rm -rf "$SHEP"
 out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
-check "no shepherd: friendly empty row" "$out" "no watched agents"
+check "no aquarium: friendly empty row" "$out" "no watched agents"
 
 echo "── session_state.sh ──"
 mkdir -p "$SHEP"
@@ -236,7 +236,7 @@ printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
 check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
 rm -rf "$SHEP"
-check "no shepherd cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+check "no aquarium cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
 echo
 echo "════════════════════════════"

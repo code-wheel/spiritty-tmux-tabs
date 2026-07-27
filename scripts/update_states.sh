@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Refresh each session's @sessiontabs_state user option from tmux-shepherd's
+# Refresh each session's @sessiontabs_state user option from tmux-aquarium's
 # cache. Runs from a single #() at the FRONT of the tab line, outside the
 # #{S:} loop — a #() inside a format loop is re-run unboundedly with the
 # wrong session context, while session options are resolved natively per

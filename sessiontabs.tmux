@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tmux-sessiontabs TPM entry point: renders every session as a clickable
 # tab on its own status line, with optional per-session agent-state glyphs
-# from tmux-shepherd. Safe to run repeatedly (config reloads).
+# from tmux-aquarium. Safe to run repeatedly (config reloads).
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,14 +50,14 @@ wire_tabs() {
     fi
 
     # Each tab can carry the worst agent state in that session, read from
-    # tmux-shepherd's cache. One updater #() sits OUTSIDE the loop (prints
+    # tmux-aquarium's cache. One updater #() sits OUTSIDE the loop (prints
     # nothing, runs once per status-interval) and writes a per-session
     # @sessiontabs_state option; the loop reads the option natively. Never
     # put a #() inside a format loop — tmux re-runs it unboundedly with the
-    # wrong session context. Prints nothing when shepherd isn't around, so
+    # wrong session context. Prints nothing when aquarium isn't around, so
     # 'on' is a safe default.
     local updater="" suffix=""
-    if [[ "$(get_tmux_option "@sessiontabs_shepherd" "on")" == "on" ]]; then
+    if [[ "$(get_tmux_option "@sessiontabs_aquarium" "on")" == "on" ]]; then
         updater="#($CURRENT_DIR/scripts/update_states.sh)"
         suffix="#{@sessiontabs_state}"
     fi
@@ -67,7 +67,7 @@ wire_tabs() {
     tab+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
     tab+="#[default]#[norange] "
     # @sessiontabs_exclude hides one session's tab entirely — e.g. a
-    # tmux-shepherd viewer session, which must never be entered from
+    # tmux-aquarium viewer session, which must never be entered from
     # inside its own nested client.
     exclude=$(get_tmux_option "@sessiontabs_exclude" "")
     if [[ -n "$exclude" ]]; then

@@ -16,13 +16,13 @@ line 1:    api   experiments ❓  blog   ← every session; click to switch
   highlighted — two terminals attached to different sessions each get the
   right tab lit.
 - **Agent state on the tabs** (optional, on by default) — if
-  [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) is running,
+  [tmux-aquarium](https://github.com/YOURUSER/tmux-aquarium) is running,
   every tab with agents carries the worst state in that session: `◐`
   working, `❓` an agent needs you, `🔄` spinning without progress, `✖`
   error (red), `✔` answered (green). You see that *another* session needs
   you without leaving this one. Glyphs follow the shared
-  `@shepherd_glyph_*` options, so tabs, segment, and window titles always
-  agree. Costs a cached file read; prints nothing if shepherd isn't
+  `@aquarium_glyph_*` options, so tabs, segment, and window titles always
+  agree. Costs a cached file read; prints nothing if aquarium isn't
   installed.
 
 ## Install
@@ -42,7 +42,7 @@ raises `status` to 2 if needed (an explicit `status off` is respected).
 > they draw their own native frame from tmux's window list, so the tab
 > strip only appears in regular terminal clients. Attach with a plain
 > `tmux attach` from those apps to get the strip. Pairing with
-> tmux-shepherd's `@shepherd_titles label` puts agent state and task
+> tmux-aquarium's `@aquarium_titles label` puts agent state and task
 > labels into *window names*, which control-mode apps do display in
 > their native tabs.
 
@@ -55,7 +55,7 @@ set -g @sessiontabs_line '1'                # which status-format line (1-4)
 set -g @sessiontabs_style 'dim'             # inactive tabs; any tmux style,
                                             # commas fine: 'bg=#3b4252,fg=#81a1c1'
 set -g @sessiontabs_current_style 'reverse' # this client's session
-set -g @sessiontabs_shepherd 'on'           # agent-state glyphs from tmux-shepherd
+set -g @sessiontabs_aquarium 'on'           # agent-state glyphs from tmux-aquarium
 set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4)
 set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
                                             # needs a Nerd/Powerline font and
@@ -69,10 +69,10 @@ set -g @sessiontabs_info 'on'               # right-click a tab: menu of its
                                             # pick one to jump to it
 set -g @sessiontabs_first ''                # pin this session's tab to the
                                             # front regardless of name order —
-                                            # e.g. tmux-shepherd's 'dashboard'
+                                            # e.g. tmux-aquarium's 'dashboard'
                                             # session as a table of contents
 set -g @sessiontabs_exclude ''              # hide this session's tab entirely
-                                            # — e.g. tmux-shepherd's viewer
+                                            # — e.g. tmux-aquarium's viewer
                                             # session, which must never be
                                             # entered from inside itself
 ```
@@ -89,8 +89,8 @@ only clicks landing on a session tab switch sessions. Set
 
 ## Pairs well with
 
-- [tmux-shepherd](https://github.com/YOURUSER/tmux-shepherd) — the tab
-  glyphs come from its cache (`~/.cache/tmux-shepherd/`), refreshed on its
+- [tmux-aquarium](https://github.com/YOURUSER/tmux-aquarium) — the tab
+  glyphs come from its cache (`~/.cache/tmux-aquarium/`), refreshed on its
   watch interval and hidden automatically when the watcher goes stale.
 - [tmux-tips](https://github.com/YOURUSER/tmux-tips) — this repo ships a
   `tips.txt` so the tab-strip hotkeys can appear in your tips rotation.
