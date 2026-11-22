@@ -83,11 +83,26 @@ run bash "$ROOT/sessiontabs.tmux"
 out=$(tt show-options -g 'status-format[1]')
 check "comma style split into blocks" "$out" '#[bg=red]#[fg=blue]'
 
-fresh_server
-tt set -g @sessiontabs_aquarium off
-run bash "$ROOT/sessiontabs.tmux"
-check_not "aquarium off: no updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
-check_not "aquarium off: no state option" "$(tt show-options -g 'status-format[1]')" '@sessiontabs_state'
+# The on/off switch: @sessiontabs_runwatch, old @sessiontabs_aquarium as fallback.
+switch_case() {  # switch_case <label> <runwatch|-> <aquarium|-> <on|off>
+    fresh_server
+    [[ "$2" != - ]] && tt set -g @sessiontabs_runwatch "$2"
+    [[ "$3" != - ]] && tt set -g @sessiontabs_aquarium "$3"
+    run bash "$ROOT/sessiontabs.tmux"
+    local out; out=$(tt show-options -g 'status-format[1]')
+    if [[ "$4" == on ]]; then
+        check "switch $1: updater" "$out" "update_states.sh"
+        check "switch $1: state option" "$out" '@sessiontabs_state'
+    else
+        check_not "switch $1: no updater" "$out" "update_states.sh"
+        check_not "switch $1: no state option" "$out" '@sessiontabs_state'
+    fi
+}
+switch_case "neither (default on)" - - on
+switch_case "new off only" off - off
+switch_case "old off only" - off off
+switch_case "both, new on wins" on off on
+switch_case "both, new off wins" off on off
 
 echo "── sparkline turn ticks on tabs ──"
 fresh_server

@@ -56,9 +56,10 @@ wire_tabs() {
     # @sessiontabs_state option; the loop reads the option natively. Never
     # put a #() inside a format loop — tmux re-runs it unboundedly with the
     # wrong session context. Prints nothing when runwatch isn't around, so
-    # 'on' is a safe default.
+    # 'on' is a safe default. @sessiontabs_runwatch is the switch; the old
+    # @sessiontabs_aquarium still works when the new one is unset.
     local updater="" suffix=""
-    if [[ "$(get_tmux_option "@sessiontabs_aquarium" "on")" == "on" ]]; then
+    if [[ "$(get_tmux_option "@sessiontabs_runwatch" "$(get_tmux_option "@sessiontabs_aquarium" "on")")" == "on" ]]; then
         updater="#($CURRENT_DIR/scripts/update_states.sh)"
         suffix="#{@sessiontabs_state}"
     fi

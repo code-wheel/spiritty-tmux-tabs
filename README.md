@@ -56,7 +56,9 @@ set -g @sessiontabs_line '1'                # which status-format line (1-4)
 set -g @sessiontabs_style 'dim'             # inactive tabs; any tmux style,
                                             # commas fine: 'bg=#3b4252,fg=#81a1c1'
 set -g @sessiontabs_current_style 'reverse' # this client's session
-set -g @sessiontabs_aquarium 'on'           # agent-state glyphs from runwatch
+set -g @sessiontabs_runwatch 'on'           # agent-state glyphs from runwatch
+                                            # (old name @sessiontabs_aquarium
+                                            # works when this one is unset)
 set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4)
 set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
                                             # needs a Nerd/Powerline font and
