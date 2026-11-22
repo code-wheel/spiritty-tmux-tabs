@@ -1,0 +1,105 @@
+{
+  "repeat": 1,
+  "metrics": [
+    {
+      "name": "tests_pass",
+      "cmd": "bash tests/run.sh",
+      "extract": "exit",
+      "direction": "pass",
+      "guard": true
+    },
+    {
+      "name": "test_count",
+      "cmd": "grep -rIoE \"\\b(it|test|describe) ?\\(|def test_\" --exclude-dir=node_modules --exclude-dir=.promptwheel --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=coverage --exclude-dir=.next --exclude-dir=out --exclude-dir=lib-cov --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=target --exclude-dir=.venv --exclude-dir=venv --exclude=promptwheel.config.json . 2>/dev/null | wc -l | tr -d \" \"",
+      "extract": "number",
+      "direction": "up",
+      "guard": true,
+      "gamingCheck": false
+    },
+    {
+      "name": "skipped_tests",
+      "cmd": "grep -rIoE \"\\.(skip|only) ?\\(|xit ?\\(|@pytest\\.mark\\.skip\" --exclude-dir=node_modules --exclude-dir=.promptwheel --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=coverage --exclude-dir=.next --exclude-dir=out --exclude-dir=lib-cov --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=target --exclude-dir=.venv --exclude-dir=venv --exclude=promptwheel.config.json . 2>/dev/null | wc -l | tr -d \" \"",
+      "extract": "number",
+      "direction": "down",
+      "guard": true,
+      "gamingCheck": false
+    },
+    {
+      "name": "suppressions",
+      "cmd": "grep -rIoE \"eslint-disable|@ts-(ignore|nocheck)|# ?type: ?ignore|# ?noqa|# ?nosec|//nolint|#!?\\[allow\\(\" --exclude-dir=node_modules --exclude-dir=.promptwheel --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=coverage --exclude-dir=.next --exclude-dir=out --exclude-dir=lib-cov --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=target --exclude-dir=.venv --exclude-dir=venv --exclude=promptwheel.config.json . 2>/dev/null | wc -l | tr -d \" \"",
+      "extract": "number",
+      "direction": "down",
+      "guard": true,
+      "gamingCheck": false
+    },
+    {
+      "name": "assertions",
+      "cmd": "grep -rIoE \"expect ?\\(|\\bassert|\\bt\\.(is|deepEqual|throws|truthy|falsy|not|ok) ?\\(\" --exclude-dir=node_modules --exclude-dir=.promptwheel --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=coverage --exclude-dir=.next --exclude-dir=out --exclude-dir=lib-cov --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=target --exclude-dir=.venv --exclude-dir=venv --exclude=promptwheel.config.json . 2>/dev/null | wc -l | tr -d \" \"",
+      "extract": "number",
+      "direction": "up",
+      "guard": true,
+      "gamingCheck": false
+    }
+  ],
+  "mandates": [
+    {
+      "name": "contract-frozen",
+      "paths": [
+        "promptwheel.config.json",
+        "sawbuck.config.json"
+      ],
+      "allowable": "flag",
+      "reason": "the contract changes with a reason from a person (--allow), never as a side effect of a change"
+    },
+    {
+      "name": "workflows-frozen",
+      "paths": [
+        ".github/workflows/**"
+      ],
+      "reason": "workflows run with the repository secrets; change them in a separate, reviewed change"
+    },
+    {
+      "name": "registry-config-frozen",
+      "paths": [
+        ".npmrc",
+        ".yarnrc",
+        ".yarnrc.yml"
+      ],
+      "reason": "registry and token configuration decides where packages come from and where credentials go"
+    },
+    {
+      "name": "build-images-frozen",
+      "paths": [
+        "Dockerfile*",
+        "docker-compose*"
+      ],
+      "reason": "what runs at build and deploy time is not an agent decision"
+    },
+    {
+      "name": "publish-scripts-frozen",
+      "paths": [
+        "scripts/release*",
+        "scripts/publish*"
+      ],
+      "reason": "the publish path is how a compromise spreads"
+    },
+    {
+      "name": "codeowners-frozen",
+      "paths": [
+        "CODEOWNERS"
+      ],
+      "reason": "review ownership is set by people"
+    },
+    {
+      "name": "hooks-frozen",
+      "paths": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".sawbuck/**"
+      ],
+      "allowable": "flag",
+      "reason": "the hooks that enforce the contract change with a reason from a person (--allow), and are never detached by the agent"
+    }
+  ],
+  "allowTrailer": false
+}
