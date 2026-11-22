@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Worst agent state in one session, as a glyph — read from tmux-aquarium's
-# cache (a file read, never an LLM call). Every session with agents shows
-# its state, working included; sessions without agents stay blank. Glyphs
-# come from the shared @aquarium_glyph_* options (same names and defaults
-# as tmux-aquarium), so tabs, segment, and titles always agree.
+# Worst agent state in one session, as a glyph — read from runwatch's
+# (formerly tmux-aquarium) cache (a file read, never an LLM call). Every
+# session with agents shows its state, working included; sessions without
+# agents stay blank. Glyphs come from the shared @runwatch_glyph_* options
+# (old @aquarium_glyph_* names as a fallback; same defaults as runwatch),
+# so tabs, segment, and titles always agree.
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +14,7 @@ source "$CURRENT_DIR/helpers.sh"
 session="$1"
 [[ -n "$session" ]] || exit 0
 
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tmux-aquarium"
+CACHE_DIR=$(runwatch_cache_dir)
 REPORT="$CACHE_DIR/last_report"
 LAST="$CACHE_DIR/last_check"
 [[ -f "$REPORT" && -f "$LAST" ]] || exit 0
@@ -23,7 +24,7 @@ now=${SESSIONTABS_NOW:-$(date +%s)}
 (( now - $(cat "$LAST") <= 900 )) || exit 0
 
 # Attention rank: error > spinning > waiting > done > working.
-# A done that has been SEEN (tmux-aquarium's unread marker cleared) does
+# A done that has been SEEN (runwatch's unread marker cleared) does
 # not earn the green.
 rank=0
 unseen_done=0
@@ -104,15 +105,15 @@ fi
 period=$(frame_period)
 
 case "$rank" in
-    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_error"    "✖")" "$now" "$period")${spark}" ;;
-    4) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_spinning" "🔄")" "$now" "$period")${spark}" ;;
-    3) printf ' %s'            "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_waiting"  "❓")" "$now" "$period")${spark}" ;;
+    5) printf ' #[fg=red]%s'   "$(glyph_frame "$(runwatch_option glyph_error    "✖")" "$now" "$period")${spark}" ;;
+    4) printf ' %s'            "$(glyph_frame "$(runwatch_option glyph_spinning "🔄")" "$now" "$period")${spark}" ;;
+    3) printf ' %s'            "$(glyph_frame "$(runwatch_option glyph_waiting  "❓")" "$now" "$period")${spark}" ;;
     2) if (( unseen_done )); then
-           printf ' #[fg=green]%s' "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_done" "✔")" "$now" "$period")${spark}"
+           printf ' #[fg=green]%s' "$(glyph_frame "$(runwatch_option glyph_done "✔")" "$now" "$period")${spark}"
        else
-           printf ' %s' "$(glyph_frame "$(get_tmux_option "@aquarium_glyph_done" "✔")" "$now" "$period")${spark}"
+           printf ' %s' "$(glyph_frame "$(runwatch_option glyph_done "✔")" "$now" "$period")${spark}"
        fi ;;
-    1) g=$(get_tmux_option "@aquarium_glyph_working" "◐ ◓ ◑ ◒")
+    1) g=$(runwatch_option glyph_working "◐ ◓ ◑ ◒")
        if (( live )); then g=$(glyph_frame "$g" "$now" "$period"); else g=${g%% *}; fi
        printf ' %s%s' "$g" "$spark" ;;
 esac

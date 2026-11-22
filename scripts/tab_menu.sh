@@ -2,7 +2,7 @@
 # "Tooltip" for a session tab. tmux has no hover events, so right-click is
 # the closest thing to a browser tooltip: a menu listing this session's
 # agents with their state and the classifier's reason — pick one to jump
-# straight to it. Reads tmux-aquarium's cached report; never an LLM call.
+# straight to it. Reads runwatch's cached report; never an LLM call.
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ range="$1"
 case "$range" in ""|window|left|right) exit 0 ;; esac
 session="$range"
 
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tmux-aquarium"
+CACHE_DIR=$(runwatch_cache_dir)
 REPORT="$CACHE_DIR/last_report"
 
 args=()

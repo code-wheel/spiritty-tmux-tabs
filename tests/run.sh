@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# tmux-sessiontabs test suite. Throwaway tmux servers, stubbed aquarium
-# cache — never touches a real session. Exit 0 = all green.
+# tmux-sessiontabs test suite. Throwaway tmux server, throwaway HOME,
+# stubbed runwatch cache — never touches a real session. Exit 0 = all green.
 
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SOCK_NAME="sessiontabs-test-$$"
+SOCK_NAME="tabs-test"
 SOCK_PATH="${TMUX_TMPDIR:-/tmp/tmux-$(id -u)}/$SOCK_NAME"
 WORK=$(mktemp -d)
 PASS=0 FAIL=0
 
-# Isolate the aquarium cache the state script reads.
+# Isolate HOME and the runwatch cache the state script reads.
+export HOME="$WORK/home"
+mkdir -p "$HOME"
 export XDG_CACHE_HOME="$WORK/cache"
-SHEP="$XDG_CACHE_HOME/tmux-aquarium"
+SHEP="$XDG_CACHE_HOME/runwatch"
+OLD_SHEP="$XDG_CACHE_HOME/tmux-aquarium"
 
 cleanup() {
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
@@ -24,7 +27,7 @@ run() { TMUX="$SOCK_PATH,0,0" "$@"; }
 
 fresh_server() {
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
-    rm -rf "$SHEP"
+    rm -rf "$SHEP" "$OLD_SHEP"
     tmux -L "$SOCK_NAME" -f /dev/null new-session -d -x 200 -y 50
 }
 
@@ -139,7 +142,7 @@ SESS=$(tt display -p '#{session_name}')
 printf 'PANE STATE WHY\n%s:1.1 waiting question\n' "$SESS" > "$SHEP/last_report"
 echo 1000 > "$SHEP/last_check"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "option set from aquarium cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
+check "option set from runwatch cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
 check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ❓|"
 printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
 SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
@@ -203,7 +206,7 @@ check_not "other sessions' agents excluded" "$out" "busy"
 check "window/left/right ranges ignored" "[$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" window)]" "[]"
 rm -rf "$SHEP"
 out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
-check "no aquarium: friendly empty row" "$out" "no watched agents"
+check "no runwatch: friendly empty row" "$out" "no watched agents"
 
 echo "── session_state.sh ──"
 mkdir -p "$SHEP"
@@ -244,7 +247,87 @@ printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
 check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
 
 rm -rf "$SHEP"
-check "no aquarium cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+check "no runwatch cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
+
+echo "── runwatch (formerly tmux-aquarium) names ──"
+st() { SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess; }
+stub() {  # stub <dir> <state> — a fresh report in one cache folder
+    mkdir -p "$1"
+    printf 'PANE STATE WHY\nmysess:1.1 %s from-%s\n' "$2" "${1##*/}" > "$1/last_report"
+    echo 1000 > "$1/last_check"
+}
+fresh_server
+
+# Glyph options.
+tt set -g @runwatch_glyph_waiting 'N'
+stub "$SHEP" waiting
+check "glyph: new name only" "$(st)" " N"
+tt set -gu @runwatch_glyph_waiting
+tt set -g @aquarium_glyph_waiting 'O'
+check "glyph: old name only" "$(st)" " O"
+tt set -g @runwatch_glyph_waiting 'N'
+check "glyph: both, new wins" "$(st)" " N"
+tt set -g @runwatch_glyph_waiting ''
+check "glyph: new set to '' still wins" "[$(st)]" "[ ]"
+tt set -gu @runwatch_glyph_waiting
+tt set -gu @aquarium_glyph_waiting
+check "glyph: neither, default" "$(st)" " ❓"
+
+# Frame seconds: 1020 / 1 = 1020 → frame 0 (A); / 1020 = 1 → frame 1 (B).
+tt set -g @runwatch_glyph_spinning 'A B'
+stub "$SHEP" spinning
+tt set -g @runwatch_frame_seconds 1020
+check "frame seconds: new name only" "$(st)" " B"
+tt set -gu @runwatch_frame_seconds
+tt set -g @aquarium_frame_seconds 1020
+check "frame seconds: old name only" "$(st)" " B"
+tt set -g @runwatch_frame_seconds 1
+check "frame seconds: both, new wins" "$(st)" " A"
+tt set -gu @runwatch_frame_seconds
+tt set -gu @aquarium_frame_seconds
+tt set -gu @runwatch_glyph_spinning
+
+# Cache folder: report, unread marker, and the right-click menu.
+rm -rf "$SHEP" "$OLD_SHEP"
+stub "$SHEP" waiting
+check "cache: new folder only" "$(st)" " ❓"
+check "menu: new folder only" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-runwatch"
+rm -rf "$SHEP"
+stub "$OLD_SHEP" waiting
+check "cache: old folder only" "$(st)" " ❓"
+check "menu: old folder only" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-tmux-aquarium"
+stub "$SHEP" error
+check "cache: both, new wins" "$(st)" "✖"
+check "menu: both, new wins" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-runwatch"
+rm -rf "$SHEP"
+mv "$OLD_SHEP" "$SHEP"
+ln -s "$SHEP" "$OLD_SHEP"
+stub "$SHEP" waiting
+check "cache: after runwatch's move (old path a symlink)" "$(st)" " ❓"
+rm -rf "$SHEP" "$OLD_SHEP"
+
+stub "$SHEP" done
+check "unread: new folder, no marker: green" "$(st)" "fg=green"
+touch "$SHEP/seen-mysess_1.1"
+check_not "unread: new folder, marker: not green" "$(st)" "fg=green"
+rm -rf "$SHEP"
+stub "$OLD_SHEP" done
+check "unread: old folder, no marker: green" "$(st)" "fg=green"
+touch "$OLD_SHEP/seen-mysess_1.1"
+check_not "unread: old folder, marker: not green" "$(st)" "fg=green"
+stub "$SHEP" done
+check "unread: both, new folder's (missing) marker wins" "$(st)" "fg=green"
+touch "$SHEP/seen-mysess_1.1"
+rm -f "$OLD_SHEP/seen-mysess_1.1"
+check_not "unread: both, new folder's marker wins" "$(st)" "fg=green"
+rm -rf "$SHEP" "$OLD_SHEP"
+
+# No XDG_CACHE_HOME: the folders under the throwaway HOME.
+stub "$HOME/.cache/tmux-aquarium" waiting
+check "HOME cache: old folder only" "$(XDG_CACHE_HOME='' st)" " ❓"
+stub "$HOME/.cache/runwatch" error
+check "HOME cache: both, new wins" "$(XDG_CACHE_HOME='' st)" "✖"
+rm -rf "$HOME/.cache"
 
 echo
 echo "════════════════════════════"

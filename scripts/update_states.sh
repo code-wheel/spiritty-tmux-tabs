@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Refresh each session's @sessiontabs_state user option from tmux-aquarium's
-# cache. Runs from a single #() at the FRONT of the tab line, outside the
-# #{S:} loop — a #() inside a format loop is re-run unboundedly with the
-# wrong session context, while session options are resolved natively per
-# loop iteration. Prints nothing; its only effect is the options.
+# Refresh each session's @sessiontabs_state user option from runwatch's
+# (formerly tmux-aquarium) cache. Runs from a single #() at the FRONT of
+# the tab line, outside the #{S:} loop — a #() inside a format loop is
+# re-run unboundedly with the wrong session context, while session
+# options are resolved natively per loop iteration. Prints nothing; its
+# only effect is the options.
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

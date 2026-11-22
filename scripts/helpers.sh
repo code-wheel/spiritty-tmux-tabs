@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared helpers for tmux-tips scripts. Must stay bash-3.2 compatible (macOS).
+# Shared helpers for tmux-sessiontabs scripts. Must stay bash-3.2 compatible (macOS).
 
 get_tmux_option() {
     local option="$1" default="$2" value
@@ -25,8 +25,28 @@ expand_path() {
     esac
 }
 
+# runwatch (formerly tmux-aquarium) shares some options with this plugin.
+# Read @runwatch_<name> first, then the old @aquarium_<name>, then the
+# default. A new name set to '' on purpose still wins.
+runwatch_option() {  # <name> <default>
+    get_tmux_option "@runwatch_$1" "$(get_tmux_option "@aquarium_$1" "$2")"
+}
+
+# runwatch's cache folder. Its first load renames the old tmux-aquarium
+# folder and leaves a symlink there. Until then, read the old folder.
+# When both exist, the new one wins. The unread (seen-*) markers live
+# here too, so they always come from the same folder as the report.
+runwatch_cache_dir() {
+    local base="${XDG_CACHE_HOME:-$HOME/.cache}"
+    if [[ -e "$base/runwatch" || ! -d "$base/tmux-aquarium" ]]; then
+        printf '%s' "$base/runwatch"
+    else
+        printf '%s' "$base/tmux-aquarium"
+    fi
+}
+
 # Pick the clock frame from a space-separated frame list (keep in sync
-# with tmux-aquarium's helpers.sh — shared animation convention).
+# with runwatch's helpers.sh — shared animation convention).
 glyph_frame() {  # <frames> [now] [seconds-per-frame]
     # shellcheck disable=SC2206  # word-splitting the frames is the point
     local f=($1) now period
@@ -38,7 +58,7 @@ glyph_frame() {  # <frames> [now] [seconds-per-frame]
 }
 
 frame_period() {
-    get_tmux_option "@aquarium_frame_seconds" "$(get_tmux_option "status-interval" "15")"
+    runwatch_option frame_seconds "$(get_tmux_option "status-interval" "15")"
 }
 
 # Extract the bg=... value from a comma-separated style string, if any.
@@ -50,12 +70,12 @@ style_bg() {
     printf '%s' "$out"
 }
 
-# Keep in sync with tmux-aquarium's helpers.sh.
+# Keep in sync with runwatch's helpers.sh.
 san() { printf '%s' "${1//[^a-zA-Z0-9_.-]/_}"; }
 
 # Sparkline ring chars: digits 0-7 are activity levels; letters a-h are
 # the same levels flagged as a TURN TICK (an answer landed that tick) —
-# tmux-aquarium's watcher writes them, sparks render them as ✓.
+# runwatch's watcher writes them, sparks render them as ✓.
 spark_val() {  # ring char -> activity level 0-7
     case "$1" in
         [0-7]) printf '%s' "$1" ;;
