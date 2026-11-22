@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # tmux-sessiontabs TPM entry point: renders every session as a clickable
 # tab on its own status line, with optional per-session agent-state glyphs
-# from runwatch (formerly tmux-aquarium). Safe to run repeatedly
-# (config reloads).
+# read from the pane marks (@agent_state and friends). Safe to run
+# repeatedly (config reloads).
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/helpers.sh
 source "$CURRENT_DIR/scripts/helpers.sh"
+
+# Our slot in tmux's hook arrays: a fixed index keeps reloads from adding
+# copies and leaves the user's own hooks (index 0) alone.
+HOOK_INDEX=47
 
 tmux_version_at_least() {
     local want="$1" have
@@ -51,26 +55,33 @@ wire_tabs() {
     fi
 
     # Each tab can carry the worst agent state in that session, read from
-    # runwatch's cache. One updater #() sits OUTSIDE the loop (prints
+    # the pane marks. One updater #() sits OUTSIDE the loop (prints
     # nothing, runs once per status-interval) and writes a per-session
     # @sessiontabs_state option; the loop reads the option natively. Never
-    # put a #() inside a format loop — tmux re-runs it unboundedly with the
-    # wrong session context. Prints nothing when runwatch isn't around, so
-    # 'on' is a safe default. @sessiontabs_runwatch is the switch; the old
-    # @sessiontabs_aquarium still works when the new one is unset.
-    local updater="" suffix=""
-    if [[ "$(get_tmux_option "@sessiontabs_runwatch" "$(get_tmux_option "@sessiontabs_aquarium" "on")")" == "on" ]]; then
+    # put a #() inside a format loop: tmux re-runs it without end and with
+    # the wrong session. With no marks set it shows nothing, so 'on' is a
+    # safe default. The hooks note when a client enters a session, for the
+    # green "unread" done glyph.
+    local updater="" suffix="" hook visit="run-shell -b \"$CURRENT_DIR/scripts/visit.sh '#{session_id}'\""
+    if [[ "$(get_tmux_option "@sessiontabs_agents" "on")" == "on" ]]; then
         updater="#($CURRENT_DIR/scripts/update_states.sh)"
         suffix="#{@sessiontabs_state}"
+        for hook in client-session-changed client-attached; do
+            tmux set-hook -g "${hook}[$HOOK_INDEX]" "$visit"
+        done
+    else
+        for hook in client-session-changed client-attached; do
+            tmux set-hook -gu "${hook}[$HOOK_INDEX]"
+        done
     fi
 
     local body=" #{session_name}${suffix} " tab first exclude
     tab="#[range=user|#{session_name}]"
     tab+="#{?#{==:#{session_name},#{client_session}},${ledge_a}${current}${body}${redge_a},${ledge_i}${style}${body}${redge_i}}"
     tab+="#[default]#[norange] "
-    # @sessiontabs_exclude hides one session's tab entirely — e.g. a
-    # runwatch viewer session, which must never be entered from
-    # inside its own nested client.
+    # @sessiontabs_exclude hides one session's tab entirely, for example a
+    # viewer session that must never be entered from inside its own
+    # nested client.
     exclude=$(get_tmux_option "@sessiontabs_exclude" "")
     if [[ -n "$exclude" ]]; then
         tab="#{?#{==:#{session_name},${exclude}},,${tab}}"
@@ -110,8 +121,8 @@ wire_click() {
 }
 
 # Right-click a tab for the closest thing tmux has to a browser tooltip:
-# a menu of that session's agents with state + the classifier's reason;
-# picking one jumps to it. (Replaces tmux's stock status right-click menu
+# a menu of that session's agents with name, state and how long, from the
+# pane marks; picking one jumps to it. (Replaces tmux's stock status right-click menu
 # on the tab line; @sessiontabs_info off restores the default.)
 wire_info() {
     [[ "$(get_tmux_option "@sessiontabs_info" "on")" == "on" ]] || return 0

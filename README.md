@@ -15,16 +15,38 @@ line 1:    api   experiments ❓  blog   ← every session; click to switch
 - **Per-client highlight.** Each attached client sees *its own* session
   highlighted — two terminals attached to different sessions each get the
   right tab lit.
-- **Agent state on the tabs** (optional, on by default) — if
-  [runwatch](https://github.com/YOURUSER/runwatch) (formerly
-  tmux-aquarium) is running, every tab with agents carries the worst
-  state in that session: `◐` working, `❓` an agent needs you, `🔄`
-  spinning without progress, `✖` error (red), `✔` answered (green until
-  you visit). You see that *another* session needs you without leaving
-  this one. Glyphs follow the shared `@runwatch_glyph_*` options, so tabs,
-  segment, and window titles always agree. The old `@aquarium_glyph_*`
-  names still work when the new ones are unset. Costs a cached file read;
-  prints nothing if runwatch isn't installed.
+- **Agent state on the tabs** (optional, on by default). Each tab with
+  agents shows the worst state in that session: `✖` failed (red), `❓`
+  needs you, `✔` done (green until you visit), `◐` working. You see that
+  *another* session needs you without leaving this one. The states come
+  from pane marks (below), written by anything that knows: deskblock's
+  hook, or a screen watcher. Nothing else needs to be installed. With no
+  marks set, the tabs just show names.
+
+## Pane marks
+
+Any tool can tell the tabs about an agent by setting these options on
+the agent's own pane (`tmux set -p -t <pane> @agent_state working`):
+
+| Pane option | Value |
+|---|---|
+| `@agent_state` | `working`, `needs-input`, `done`, `failed` or `idle` |
+| `@agent_since` | since when, in seconds since 1970 |
+| `@agent_name` | which agent: `claude-code`, `codex`, `gemini`, `copilot`... |
+| `@agent_by` | who wrote it: `deskblock` (a hook) or a screen watcher's name |
+| `@agent_label` | optional: a short description, when the writer has one |
+
+A writer clears them when its agent ends. The plugin reads them with
+one `list-panes -a` each status refresh and never writes them.
+
+- **Tab glyph:** the worst state across the session's panes. Order:
+  failed, needs-input, done, working. `idle` shows nothing.
+- **Green done:** the plugin notes when a client last entered each
+  session (`@sessiontabs_visited`, set by its own hooks). A done tab is
+  green when some pane became done after that time. A session you are
+  looking at counts as visited.
+- **Right-click a tab:** one row per agent with its window, label, state,
+  how long, and agent name. Pick a row to jump to that pane.
 
 ## Install
 
@@ -42,10 +64,7 @@ raises `status` to 2 if needed (an explicit `status off` is respected).
 > and other apps with a "tmux mode") never render tmux's status bar —
 > they draw their own native frame from tmux's window list, so the tab
 > strip only appears in regular terminal clients. Attach with a plain
-> `tmux attach` from those apps to get the strip. Pairing with
-> runwatch's `@runwatch_titles label` puts agent state and task
-> labels into *window names*, which control-mode apps do display in
-> their native tabs.
+> `tmux attach` from those apps to get the strip.
 
 ## Options
 
@@ -56,28 +75,31 @@ set -g @sessiontabs_line '1'                # which status-format line (1-4)
 set -g @sessiontabs_style 'dim'             # inactive tabs; any tmux style,
                                             # commas fine: 'bg=#3b4252,fg=#81a1c1'
 set -g @sessiontabs_current_style 'reverse' # this client's session
-set -g @sessiontabs_runwatch 'on'           # agent-state glyphs from runwatch
-                                            # (old name @sessiontabs_aquarium
-                                            # works when this one is unset)
+set -g @sessiontabs_agents 'on'             # agent-state glyphs from pane marks
 set -g @sessiontabs_click 'on'              # click a tab to switch (tmux >= 3.4)
 set -g @sessiontabs_separators 'flat'       # 'powerline': angled tab edges —
                                             # needs a Nerd/Powerline font and
                                             # explicit bg= in both tab styles
-set -g @sessiontabs_spark '0'               # activity-sparkline ticks on each
-                                            # tab (session's agents max-merged;
-                                            # '0' disables)
 set -g @sessiontabs_info 'on'               # right-click a tab: menu of its
-                                            # agents with state + reason (the
-                                            # closest tmux gets to a tooltip);
-                                            # pick one to jump to it
+                                            # agents (the closest tmux gets
+                                            # to a tooltip); pick one to jump
 set -g @sessiontabs_first ''                # pin this session's tab to the
-                                            # front regardless of name order —
-                                            # e.g. runwatch's 'dashboard'
-                                            # session as a table of contents
-set -g @sessiontabs_exclude ''              # hide this session's tab entirely
-                                            # — e.g. runwatch's viewer
-                                            # session, which must never be
-                                            # entered from inside itself
+                                            # front regardless of name order,
+                                            # e.g. a dashboard session
+set -g @sessiontabs_exclude ''              # hide this session's tab entirely,
+                                            # e.g. a viewer session that must
+                                            # never be entered from inside itself
+```
+
+Glyphs, one option per state. A space-separated list animates, one frame
+per `@sessiontabs_frame_seconds` (default: `status-interval`); working
+animates only while its window shows fresh output:
+
+```tmux
+set -g @sessiontabs_glyph_failed '✖'
+set -g @sessiontabs_glyph_needs_input '❓'
+set -g @sessiontabs_glyph_done '✔'
+set -g @sessiontabs_glyph_working '◐ ◓ ◑ ◒'
 ```
 
 The defaults (`dim` / `reverse`) follow whatever status bar theme you
@@ -92,18 +114,13 @@ only clicks landing on a session tab switch sessions. Set
 
 ## Pairs well with
 
-- [runwatch](https://github.com/YOURUSER/runwatch) (formerly
-  tmux-aquarium) — the tab glyphs come from its cache
-  (`~/.cache/runwatch/`, or the old `~/.cache/tmux-aquarium/` if runwatch
-  hasn't moved it yet), refreshed on its watch interval and hidden
-  automatically when the watcher goes stale.
 - [tmux-tips](https://github.com/YOURUSER/tmux-tips) — this repo ships a
   `tips.txt` so the tab-strip hotkeys can appear in your tips rotation.
 
 ## Development
 
 ```sh
-tests/run.sh    # stub caches, throwaway tmux servers
+tests/run.sh    # throwaway tmux server, pane marks set by hand
 ```
 
 ## License

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# tmux-sessiontabs test suite. Throwaway tmux server, throwaway HOME,
-# stubbed runwatch cache — never touches a real session. Exit 0 = all green.
+# tmux-sessiontabs test suite. Throwaway tmux server, throwaway HOME, pane
+# marks set by hand. Never touches a real session. Exit 0 = all green.
 
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,16 +8,15 @@ SOCK_NAME="tabs-test"
 SOCK_PATH="${TMUX_TMPDIR:-/tmp/tmux-$(id -u)}/$SOCK_NAME"
 WORK=$(mktemp -d)
 PASS=0 FAIL=0
+CLIENT_PIDS=""
 
-# Isolate HOME and the runwatch cache the state script reads.
 export HOME="$WORK/home"
 mkdir -p "$HOME"
-export XDG_CACHE_HOME="$WORK/cache"
-SHEP="$XDG_CACHE_HOME/runwatch"
-OLD_SHEP="$XDG_CACHE_HOME/tmux-aquarium"
 
 cleanup() {
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+    # shellcheck disable=SC2086  # a list of pids
+    [[ -n "$CLIENT_PIDS" ]] && kill $CLIENT_PIDS 2>/dev/null
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -27,7 +26,6 @@ run() { TMUX="$SOCK_PATH,0,0" "$@"; }
 
 fresh_server() {
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
-    rm -rf "$SHEP" "$OLD_SHEP"
     tmux -L "$SOCK_NAME" -f /dev/null new-session -d -x 200 -y 50
 }
 
@@ -52,6 +50,24 @@ check_not() {
     fi
 }
 
+# Pane marks, the way any writer would set them.
+mark() {  # mark <pane> <state> [since] [name] [label]
+    tt set -p -t "$1" @agent_state "$2"
+    [[ -n "${3:-}" ]] && tt set -p -t "$1" @agent_since "$3"
+    [[ -n "${4:-}" ]] && tt set -p -t "$1" @agent_name "$4"
+    [[ -n "${5:-}" ]] && tt set -p -t "$1" @agent_label "$5"
+    return 0
+}
+unmark() {  # unmark <pane>
+    local o
+    for o in @agent_state @agent_since @agent_name @agent_label @agent_by; do
+        tt set -pu -t "$1" "$o"
+    done
+}
+upd()  { SESSIONTABS_NOW=${NOW:-1020} run "$ROOT/scripts/update_states.sh"; }
+st()   { tt show-options -qv -t "=$1:" @sessiontabs_state; }
+menu() { SESSIONTABS_NOW=${NOW:-1020} SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" "$1"; }
+
 echo "── sessiontabs.tmux wiring ──"
 fresh_server
 run bash "$ROOT/sessiontabs.tmux"
@@ -62,9 +78,12 @@ check "current session highlighted per client" "$out" 'client_session'
 check "state updater outside the loop" "$out" "update_states.sh)#[align=left]#{S:"
 check "loop reads per-session state option" "$out" '#{@sessiontabs_state}'
 check "status raised to two lines" "$(tt show-options -g status)" "status 2"
+check "visit hook on session change" "$(tt show-hooks -g)" "client-session-changed[47] run-shell -b"
+check "visit hook on attach" "$(tt show-hooks -g)" "client-attached[47]"
 
 run bash "$ROOT/sessiontabs.tmux"
 check "reload is idempotent (status stays 2)" "$(tt show-options -g status)" "status 2"
+check "reload adds no second hook" "$(tt show-hooks -g | grep -c 'visit.sh')" "2"
 
 fresh_server
 tt set -g @sessiontabs_line 2
@@ -83,43 +102,22 @@ run bash "$ROOT/sessiontabs.tmux"
 out=$(tt show-options -g 'status-format[1]')
 check "comma style split into blocks" "$out" '#[bg=red]#[fg=blue]'
 
-# The on/off switch: @sessiontabs_runwatch, old @sessiontabs_aquarium as fallback.
-switch_case() {  # switch_case <label> <runwatch|-> <aquarium|-> <on|off>
-    fresh_server
-    [[ "$2" != - ]] && tt set -g @sessiontabs_runwatch "$2"
-    [[ "$3" != - ]] && tt set -g @sessiontabs_aquarium "$3"
-    run bash "$ROOT/sessiontabs.tmux"
-    local out; out=$(tt show-options -g 'status-format[1]')
-    if [[ "$4" == on ]]; then
-        check "switch $1: updater" "$out" "update_states.sh"
-        check "switch $1: state option" "$out" '@sessiontabs_state'
-    else
-        check_not "switch $1: no updater" "$out" "update_states.sh"
-        check_not "switch $1: no state option" "$out" '@sessiontabs_state'
-    fi
-}
-switch_case "neither (default on)" - - on
-switch_case "new off only" off - off
-switch_case "old off only" - off off
-switch_case "both, new on wins" on off on
-switch_case "both, new off wins" off on off
-
-echo "── sparkline turn ticks on tabs ──"
+echo "── @sessiontabs_agents switch ──"
 fresh_server
-mkdir -p "$SHEP"
-SESS=$(tt display -p '#{session_name}')
-tt set -g @sessiontabs_spark 4
-{ printf 'PANE STATE WHY\n'
-  printf '%s:1.1 working busy\n' "$SESS"
-  printf '%s:1.2 working busy\n' "$SESS"; } > "$SHEP/last_report"
-echo 1000 > "$SHEP/last_check"
-printf '01c2' > "$SHEP/act-${SESS}_1.1"     # c = level 2 turn tick
-printf '0300' > "$SHEP/act-${SESS}_1.2"
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-state=$(tt show-options -t "$SESS" @sessiontabs_state)
-check "tab spark renders the turn tick" "$state" "✓"
-check "max-merge keeps the higher neighbor" "$state" "▄"
-tt set -g @sessiontabs_spark 0
+run bash "$ROOT/sessiontabs.tmux"
+check "default on: updater" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
+tt set -g @sessiontabs_agents off
+run bash "$ROOT/sessiontabs.tmux"
+out=$(tt show-options -g 'status-format[1]')
+check_not "off: no updater" "$out" "update_states.sh"
+check_not "off: no state option" "$out" '@sessiontabs_state'
+check_not "off: hooks removed" "$(tt show-hooks -g)" "visit.sh"
+for old in @sessiontabs_runwatch @sessiontabs_aquarium; do
+    fresh_server
+    tt set -g "$old" off
+    run bash "$ROOT/sessiontabs.tmux"
+    check "old switch $old is ignored" "$(tt show-options -g 'status-format[1]')" "update_states.sh"
+done
 
 echo "── @sessiontabs_exclude: a session with no tab ──"
 fresh_server
@@ -150,30 +148,180 @@ check "unset: single loop again" \
     "$(tt show-options -g 'status-format[1]' | grep -o '#{S:' | wc -l | tr -d ' ')" "1"
 tmux -L "$SOCK_NAME" kill-session -t zzz
 
-echo "── update_states.sh ──"
+echo "── no marks at all ──"
 fresh_server
-mkdir -p "$SHEP"
-SESS=$(tt display -p '#{session_name}')
-printf 'PANE STATE WHY\n%s:1.1 waiting question\n' "$SESS" > "$SHEP/last_report"
-echo 1000 > "$SHEP/last_check"
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "option set from runwatch cache" "$(tt show-options -t "$SESS" @sessiontabs_state)" "❓"
-check "loop renders the option per session" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ❓|"
-printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "working session shows the working glyph" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ◐|"
-printf 'PANE STATE WHY\n%s:1.1 done finished\n' "$SESS" > "$SHEP/last_report"
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "unread done tab is green" "$(tt show-options -t "$SESS" @sessiontabs_state)" "fg=green"
-touch "$SHEP/seen-${SESS}_1.1"
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check_not "seen done tab: green fades" "$(tt show-options -t "$SESS" @sessiontabs_state)" "fg=green"
-rm -f "$SHEP/seen-${SESS}_1.1"
-printf 'PANE STATE WHY\n%s:1.1 working busy\n' "$SESS" > "$SHEP/last_report"
-tt set -g @aquarium_glyph_working '⚙'
-SESSIONTABS_NOW=1020 run "$ROOT/scripts/update_states.sh"
-check "shared glyph option honored on tabs" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "$SESS ⚙|"
-tt set -gu @aquarium_glyph_working
+tmux -L "$SOCK_NAME" new-session -d -s other
+upd
+check "no marks: tab empty" "[$(st 0)]" "[]"
+check "no marks: other tab empty" "[$(st other)]" "[]"
+check "no marks: loop renders bare names" "$(tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "0|other|"
+check "no marks: friendly menu row" "$(menu 0)" "no agents in this session"
+
+echo "── each state ──"
+state_case() {  # state_case <state> <expected>
+    mark 0:0.0 "$1" 1000
+    upd
+    check "$1: tab glyph" "[$(st 0)]" "[$2]"
+}
+state_case working     " ◐"
+state_case needs-input " ❓"
+state_case done        " #[fg=green]✔"
+state_case failed      " #[fg=red]✖"
+mark 0:0.0 idle 1000; upd
+check "idle: tab empty" "[$(st 0)]" "[]"
+mark 0:0.0 bogus 1000; upd
+check "unknown state: tab empty" "[$(st 0)]" "[]"
+check "marks stay in their session" "[$(st other)]" "[]"
+check "loop renders the option per session" \
+    "$(mark 0:0.0 needs-input 1000; upd; tt display -p '#{S:#{session_name}#{@sessiontabs_state}|}')" "0 ❓|other|"
+
+echo "── worst of several panes ──"
+tt split-window -t 0:0
+tt split-window -t 0:0
+tt new-window -t 0:
+mark 0:0.0 working 1000
+mark 0:0.1 done 1000
+mark 0:0.2 needs-input 1000
+mark 0:1.0 failed 1000
+mark other:0.0 working 1000
+upd
+check "failed outranks all" "$(st 0)" "#[fg=red]✖"
+check "other session keeps its own state" "[$(st other)]" "[ ◐]"
+unmark 0:1.0; upd
+check "then needs-input" "[$(st 0)]" "[ ❓]"
+unmark 0:0.2; upd
+check "then done" "$(st 0)" "✔"
+unmark 0:0.1; upd
+check "then working" "[$(st 0)]" "[ ◐]"
+
+echo "── unread, then visited ──"
+fresh_server
+run bash "$ROOT/sessiontabs.tmux"
+mark 0:0.0 done 1000
+upd
+check "never visited: done is green" "$(st 0)" "#[fg=green]✔"
+SESSIONTABS_NOW=1500 run "$ROOT/scripts/visit.sh" "$(tt display -p -t '=0:' '#{session_id}')"
+check "visit writes our own session option" "$(tt show-options -qv -t '=0:' @sessiontabs_visited)" "1500"
+upd
+check "visited after done: plain" "[$(st 0)]" "[ ✔]"
+mark 0:0.0 done 2000
+NOW=2010 upd
+check "done again after the visit: green again" "$(st 0)" "#[fg=green]✔"
+tt set -u -t '=0:' @sessiontabs_visited
+
+# A real client, so the hooks and the attached check run as in use.
+# script(1) gives tmux a terminal; its flags differ on Linux and BSD.
+attach_client() {  # attach_client <session>
+    local fifo="$WORK/client-in"
+    rm -f "$fifo"; mkfifo "$fifo"
+    sleep 60 > "$fifo" & CLIENT_PIDS="$CLIENT_PIDS $!"
+    if script --version >/dev/null 2>&1; then
+        script -qfc "tmux -L $SOCK_NAME attach -t $1" /dev/null < "$fifo" > /dev/null 2>&1 &
+    else
+        script -q /dev/null tmux -L "$SOCK_NAME" attach -t "$1" < "$fifo" > /dev/null 2>&1 &
+    fi
+    CLIENT_PIDS="$CLIENT_PIDS $!"
+    local i
+    for (( i = 0; i < 50; i++ )); do
+        [[ -n "$(tt list-clients -F '#{client_name}' 2>/dev/null)" ]] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+wait_visited() {  # wait_visited <session>: the hook runs in the background
+    local i
+    for (( i = 0; i < 50; i++ )); do
+        [[ -n "$(tt show-options -qv -t "=$1:" @sessiontabs_visited)" ]] && return 0
+        sleep 0.1
+    done
+}
+tmux -L "$SOCK_NAME" new-session -d -s other
+real=$(date +%s)
+mark other:0.0 done $(( real - 5 ))
+NOW=$real upd
+check "real client: other is unread" "$(st other)" "#[fg=green]✔"
+attach_client 0
+check "real client: attached" "$(tt list-clients -F '#{client_session}')" "0"
+wait_visited 0
+v=$(tt show-options -qv -t '=0:' @sessiontabs_visited)
+ok=0; [[ "$v" =~ ^[0-9]+$ ]] && (( v >= real )) && ok=1
+check "attach hook stamps the visit time" "$ok" "1"
+tt switch-client -c "$(tt list-clients -F '#{client_name}')" -t other
+wait_visited other
+NOW=$real upd
+check_not "switching in clears the green" "$(st other)" "fg=green"
+mark other:0.0 done $(( real + 100 ))
+NOW=$(( real + 200 )) upd
+check_not "done while you look: not green" "$(st other)" "fg=green"
+check "looking counts as a visit" "$(tt show-options -qv -t '=other:' @sessiontabs_visited)" "$(( real + 200 ))"
+mark 0:0.0 done $(( real + 300 ))
+NOW=$(( real + 400 )) upd
+check "the session you left still goes green" "$(st 0)" "#[fg=green]✔"
+# The live status line runs the updater on its own; no manual call.
+tt set -g status-interval 1
+mark 0:0.0 failed "$real"
+for (( i = 0; i < 40; i++ )); do [[ "$(st 0)" == *"✖"* ]] && break; sleep 0.1; done
+check "live status line picks up a new mark" "$(st 0)" "#[fg=red]✖"
+unmark 0:0.0
+for (( i = 0; i < 40; i++ )); do [[ -z "$(st 0)" ]] && break; sleep 0.1; done
+check "live status line drops a cleared mark" "[$(st 0)]" "[]"
+# Let the client go fully before the next test restarts the server.
+tt detach-client -a 2>/dev/null; tt detach-client 2>/dev/null
+tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+# shellcheck disable=SC2086  # a list of pids
+kill $CLIENT_PIDS 2>/dev/null; wait $CLIENT_PIDS 2>/dev/null
+CLIENT_PIDS=""
+
+echo "── marks taken away ──"
+fresh_server
+mark 0:0.0 failed 1000 claude-code "fix parser"
+upd
+check "marked: failed shows" "$(st 0)" "✖"
+check "marked: menu row" "$(menu 0)" "[failed"
+unmark 0:0.0
+upd
+check "unmarked: tab empty again" "[$(st 0)]" "[]"
+check "unmarked: menu empty again" "$(menu 0)" "no agents in this session"
+
+echo "── glyph and frame options ──"
+fresh_server
+mark 0:0.0 needs-input 1000
+tt set -g @sessiontabs_glyph_needs_input 'N'
+upd; check "own glyph option" "[$(st 0)]" "[ N]"
+tt set -g @sessiontabs_glyph_needs_input ''
+upd; check "glyph set to '' still wins" "[$(st 0)]" "[ ]"
+tt set -gu @sessiontabs_glyph_needs_input
+tt set -g @runwatch_glyph_waiting 'X'
+tt set -g @aquarium_glyph_waiting 'Y'
+tt set -g @runwatch_glyph_needs_input 'Z'
+upd; check "other tools' glyph options ignored" "[$(st 0)]" "[ ❓]"
+tt set -gu @runwatch_glyph_waiting; tt set -gu @aquarium_glyph_waiting; tt set -gu @runwatch_glyph_needs_input
+for s in failed done working; do
+    mark 0:0.0 "$s" 1000
+    tt set -g "@sessiontabs_glyph_$s" 'G'
+    upd; check "own $s glyph option" "$(st 0)" "G"
+    tt set -gu "@sessiontabs_glyph_$s"
+done
+# Frames: 1020 / 1 = 1020, even, frame A; 1020 / 1020 = 1, odd, frame B.
+mark 0:0.0 needs-input 1000
+tt set -g @sessiontabs_glyph_needs_input 'A B'
+tt set -g @sessiontabs_frame_seconds 1020
+upd; check "frame seconds option" "[$(st 0)]" "[ B]"
+tt set -g @sessiontabs_frame_seconds 1
+upd; check "frame seconds option, other frame" "[$(st 0)]" "[ A]"
+tt set -gu @sessiontabs_frame_seconds
+tt set -g @runwatch_frame_seconds 1020
+tt set -g status-interval 1
+upd; check "other tools' frame option ignored" "[$(st 0)]" "[ A]"
+tt set -gu @runwatch_frame_seconds
+tt set -gu @sessiontabs_glyph_needs_input
+# Working animates only while the window shows fresh output.
+mark 0:0.0 working 1000
+tt set -g @sessiontabs_glyph_working 'A B'
+act=$(tt display -p -t 0:0 '#{window_activity}')
+upd; check "working, quiet window: first frame" "[$(st 0)]" "[ A]"
+want=A; (( act % 2 )) && want=B
+NOW=$act upd; check "working, fresh output: animated frame" "[$(st 0)]" "[ $want]"
 
 echo "── powerline separators ──"
 PL_R=$'\xee\x82\xb0'   # U+E0B0 solid right edge
@@ -210,139 +358,32 @@ fresh_server
 tt set -g @sessiontabs_info off
 run bash "$ROOT/sessiontabs.tmux"
 check_not "info off: right-click untouched" "$(tt list-keys -T root | grep MouseDown3Status)" "tab_menu.sh"
-mkdir -p "$SHEP"
-printf 'PANE STATE WHY\nmysess:1.1 waiting question for you\nother:1.1 working busy\n' > "$SHEP/last_report"
-printf 'refactoring parser\n' > "$SHEP/desc-mysess_1.1"
-out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
-check "menu row carries state and reason" "$out" "[waiting]  question for you"
-check "menu row carries the AI task label" "$out" "— refactoring parser"
-check "menu jump targets the session" "$out" "switch-client -t 'mysess'"
-check_not "other sessions' agents excluded" "$out" "busy"
-check "window/left/right ranges ignored" "[$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" window)]" "[]"
-rm -rf "$SHEP"
-out=$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)
-check "no runwatch: friendly empty row" "$out" "no watched agents"
+tmux -L "$SOCK_NAME" new-session -d -s mysess
+tmux -L "$SOCK_NAME" new-session -d -s other
+tt rename-window -t mysess:0 'api|v2'
+tt split-window -t mysess:0
+mark mysess:0.0 needs-input 1000 claude-code 'fix | parser'
+mark mysess:0.1 working 500 codex
+tt set -p -t mysess:0.0 @agent_by deskblock
+mark other:0.0 working 1000 gemini
+pane=$(tt display -p -t mysess:0.0 '#{pane_id}')
+out=$(NOW=1100 menu mysess)
+check "menu row: window, label, state, age, agent" "$out" "api|v2 · fix | parser  [needs-input 1m]  claude-code"
+check "menu row: second agent, minutes" "$out" "[working 10m]  codex"
+check "menu jump targets the session" "$out" "switch-client -t '=mysess'"
+check "menu jump targets the pane" "$out" "select-pane -t '$pane'"
+check_not "other sessions' agents excluded" "$out" "gemini"
+tt set -pu -t mysess:0.1 @agent_since
+tt set -pu -t mysess:0.1 @agent_name
+check "no name or since: still listed" "$(menu mysess)" "[working]  agent"
+check "hours" "$(NOW=8200 menu other)" "[working 2h]"
+check "days" "$(NOW=200000 menu other)" "[working 2d]"
+check "seconds" "$(NOW=1042 menu other)" "[working 42s]"
+check "window/left/right ranges ignored" "[$(menu window)]" "[]"
 
-echo "── session_state.sh ──"
-mkdir -p "$SHEP"
-printf 'PANE STATE WHY\nmysess:1.1 waiting question\nother:1.1 error crashed\n' > "$SHEP/last_report"
-echo 1000 > "$SHEP/last_check"
-check "waiting session: help icon" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ❓"
-check "error session: red cross" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" other)" "#[fg=red]✖"
-check "unlisted session: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" nosuch)]" "[]"
-
-printf 'PANE STATE WHY\nmysess:1.1 waiting q\nmysess:2.1 error boom\n' > "$SHEP/last_report"
-check "error outranks waiting in one session" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=red]✖"
-
-printf 'PANE STATE WHY\nmysess:1.1 working busy\nmysess:2.1 done fin\n' > "$SHEP/last_report"
-check "done outranks working" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
-
-printf 'PANE STATE WHY\nmysess:1.1 working busy\n' > "$SHEP/last_report"
-check "working session: portal frame" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ◐"
-
-printf 'PANE STATE WHY\nmysess:1.1 spinning circling\n' > "$SHEP/last_report"
-check "spinning session: spin glyph" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " 🔄"
-
-printf 'PANE STATE WHY\nmysess:1.1 done finished\n' > "$SHEP/last_report"
-check "done session: green checkmark" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "#[fg=green]✔"
-
-echo "── tab sparklines ──"
-tt set -g @sessiontabs_spark 4
-printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
-printf '0730' > "$SHEP/act-mysess_1.1"
-check "session sparkline on the tab" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" " ❓ ▁█▄▁"
-printf 'PANE STATE WHY\nmysess:1.1 working a\nmysess:2.1 working b\n' > "$SHEP/last_report"
-printf '0202' > "$SHEP/act-mysess_1.1"
-printf '0033' > "$SHEP/act-mysess_2.1"
-check "multi-agent rings max-merged" "$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)" "▁▃▄▄"
-tt set -gu @sessiontabs_spark
-rm -f "$SHEP"/act-*
-
-printf 'PANE STATE WHY\nmysess:1.1 waiting q\n' > "$SHEP/last_report"
-check "stale watcher: empty" "[$(SESSIONTABS_NOW=99999 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
-
-rm -rf "$SHEP"
-check "no runwatch cache: empty" "[$(SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess)]" "[]"
-
-echo "── runwatch (formerly tmux-aquarium) names ──"
-st() { SESSIONTABS_NOW=1020 run "$ROOT/scripts/session_state.sh" mysess; }
-stub() {  # stub <dir> <state> — a fresh report in one cache folder
-    mkdir -p "$1"
-    printf 'PANE STATE WHY\nmysess:1.1 %s from-%s\n' "$2" "${1##*/}" > "$1/last_report"
-    echo 1000 > "$1/last_check"
-}
-fresh_server
-
-# Glyph options.
-tt set -g @runwatch_glyph_waiting 'N'
-stub "$SHEP" waiting
-check "glyph: new name only" "$(st)" " N"
-tt set -gu @runwatch_glyph_waiting
-tt set -g @aquarium_glyph_waiting 'O'
-check "glyph: old name only" "$(st)" " O"
-tt set -g @runwatch_glyph_waiting 'N'
-check "glyph: both, new wins" "$(st)" " N"
-tt set -g @runwatch_glyph_waiting ''
-check "glyph: new set to '' still wins" "[$(st)]" "[ ]"
-tt set -gu @runwatch_glyph_waiting
-tt set -gu @aquarium_glyph_waiting
-check "glyph: neither, default" "$(st)" " ❓"
-
-# Frame seconds: 1020 / 1 = 1020 → frame 0 (A); / 1020 = 1 → frame 1 (B).
-tt set -g @runwatch_glyph_spinning 'A B'
-stub "$SHEP" spinning
-tt set -g @runwatch_frame_seconds 1020
-check "frame seconds: new name only" "$(st)" " B"
-tt set -gu @runwatch_frame_seconds
-tt set -g @aquarium_frame_seconds 1020
-check "frame seconds: old name only" "$(st)" " B"
-tt set -g @runwatch_frame_seconds 1
-check "frame seconds: both, new wins" "$(st)" " A"
-tt set -gu @runwatch_frame_seconds
-tt set -gu @aquarium_frame_seconds
-tt set -gu @runwatch_glyph_spinning
-
-# Cache folder: report, unread marker, and the right-click menu.
-rm -rf "$SHEP" "$OLD_SHEP"
-stub "$SHEP" waiting
-check "cache: new folder only" "$(st)" " ❓"
-check "menu: new folder only" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-runwatch"
-rm -rf "$SHEP"
-stub "$OLD_SHEP" waiting
-check "cache: old folder only" "$(st)" " ❓"
-check "menu: old folder only" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-tmux-aquarium"
-stub "$SHEP" error
-check "cache: both, new wins" "$(st)" "✖"
-check "menu: both, new wins" "$(SESSIONTABS_MENU_PRINT=1 run "$ROOT/scripts/tab_menu.sh" mysess)" "from-runwatch"
-rm -rf "$SHEP"
-mv "$OLD_SHEP" "$SHEP"
-ln -s "$SHEP" "$OLD_SHEP"
-stub "$SHEP" waiting
-check "cache: after runwatch's move (old path a symlink)" "$(st)" " ❓"
-rm -rf "$SHEP" "$OLD_SHEP"
-
-stub "$SHEP" done
-check "unread: new folder, no marker: green" "$(st)" "fg=green"
-touch "$SHEP/seen-mysess_1.1"
-check_not "unread: new folder, marker: not green" "$(st)" "fg=green"
-rm -rf "$SHEP"
-stub "$OLD_SHEP" done
-check "unread: old folder, no marker: green" "$(st)" "fg=green"
-touch "$OLD_SHEP/seen-mysess_1.1"
-check_not "unread: old folder, marker: not green" "$(st)" "fg=green"
-stub "$SHEP" done
-check "unread: both, new folder's (missing) marker wins" "$(st)" "fg=green"
-touch "$SHEP/seen-mysess_1.1"
-rm -f "$OLD_SHEP/seen-mysess_1.1"
-check_not "unread: both, new folder's marker wins" "$(st)" "fg=green"
-rm -rf "$SHEP" "$OLD_SHEP"
-
-# No XDG_CACHE_HOME: the folders under the throwaway HOME.
-stub "$HOME/.cache/tmux-aquarium" waiting
-check "HOME cache: old folder only" "$(XDG_CACHE_HOME='' st)" " ❓"
-stub "$HOME/.cache/runwatch" error
-check "HOME cache: both, new wins" "$(XDG_CACHE_HOME='' st)" "✖"
-rm -rf "$HOME/.cache"
+echo "── no other tool's names ──"
+hits=$(grep -rniE 'runwatch|aquarium' "$ROOT/sessiontabs.tmux" "$ROOT/scripts" "$ROOT/README.md" "$ROOT/tips.txt")
+check "plugin and docs name no other watcher" "[$hits]" "[]"
 
 echo
 echo "════════════════════════════"

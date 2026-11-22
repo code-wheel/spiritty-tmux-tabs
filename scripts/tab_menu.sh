@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# "Tooltip" for a session tab. tmux has no hover events, so right-click is
-# the closest thing to a browser tooltip: a menu listing this session's
-# agents with their state and the classifier's reason — pick one to jump
-# straight to it. Reads runwatch's cached report; never an LLM call.
+# Right-click menu for a session tab. tmux has no hover, so this is the
+# closest thing to a tooltip: one row per agent in the session, with its
+# name, state, how long and task label, all from the pane marks. Pick a
+# row to jump to that pane.
 # Must stay bash-3.2 compatible (macOS).
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,25 +12,22 @@ source "$CURRENT_DIR/helpers.sh"
 range="$1"
 case "$range" in ""|window|left|right) exit 0 ;; esac
 session="$range"
+now=${SESSIONTABS_NOW:-$(date +%s)}
 
-CACHE_DIR=$(runwatch_cache_dir)
-REPORT="$CACHE_DIR/last_report"
-
+# Free text (window name, label) goes last, after a tab, so a '|' in it
+# can't shift the fields before it.
 args=()
-if [[ -f "$REPORT" ]]; then
-    while read -r pane state reason; do
-        [[ "$pane" == "PANE" || -z "$pane" ]] && continue
-        [[ "${pane%%:*}" == "$session" ]] || continue
-        win=${pane%.*}
-        label=$(tmux display-message -p -t "$pane" '#{window_name}' 2>/dev/null)
-        [[ -n "$label" ]] || label="$pane"
-        label="${label%% · *}"   # base name; the task label is added from the cache
-        d=$(cat "$CACHE_DIR/desc-$(san "$pane")" 2>/dev/null || echo "")
-        args+=("$label${d:+ — $d}  [$state]  $reason" "" \
-               "run-shell \"tmux switch-client -t '$session' ; tmux select-window -t '$win'\"")
-    done < "$REPORT"
-fi
-(( ${#args[@]} > 0 )) || args=("no watched agents in this session" "" "")
+while IFS='|' read -r pane state since name rest; do
+    [[ -n "$state" ]] || continue
+    win=${rest%%$'\t'*}
+    label=${rest#*$'\t'}
+    age=""
+    [[ "$since" =~ ^[0-9]+$ ]] && (( since > 0 && now >= since )) && age=" $(short_age $(( now - since )))"
+    args+=("$win${label:+ · $label}  [$state$age]  ${name:-agent}" "" \
+           "run-shell \"tmux switch-client -t '=$session' ; tmux select-window -t '$pane' ; tmux select-pane -t '$pane'\"")
+done < <(tmux list-panes -s -t "=$session" \
+    -F "#{pane_id}|#{@agent_state}|#{@agent_since}|#{@agent_name}|#{window_name}	#{@agent_label}" 2>/dev/null)
+(( ${#args[@]} > 0 )) || args=("no agents in this session" "" "")
 
 if [[ -n "${SESSIONTABS_MENU_PRINT:-}" ]]; then
     printf '%s\n' "${args[@]}"
