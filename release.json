@@ -1,0 +1,22 @@
+{
+  "name": "deskblock-tmux-tabs",
+  "session": "tmux-sessiontabs",
+  "remote": "origin",
+  "branch": "main",
+  "version": "ask",
+  "tag": "v{version}",
+  "preflight": [
+    {
+      "what": "the tests (throwaway tmux servers)",
+      "run": "bash tests/run.sh"
+    }
+  ],
+  "after": [
+    {
+      "what": "GitHub serves the tag's code",
+      "run": "curl -fsSIL https://github.com/code-wheel/deskblock-tmux-tabs/archive/refs/tags/v{version}.tar.gz > /dev/null"
+    }
+  ],
+  "after_minutes": 30,
+  "sawbuck": "0.2.13"
+}
