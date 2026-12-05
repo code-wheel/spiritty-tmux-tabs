@@ -1,3 +1,3 @@
-# tmux-sessiontabs tips — for tmux-tips integration.
+# deskblock tabs' tips, for deskblock tips (tmux-tips) to show.
 click a session tab to switch sessions
 right-click a session tab  agent details; click an entry to jump

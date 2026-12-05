@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tmux-sessiontabs TPM entry point: renders every session as a clickable
+# deskblock tabs (for tmux, once tmux-sessiontabs): the TPM entry point: renders every session as a clickable
 # tab on its own status line, with optional per-session agent-state glyphs
 # read from the pane marks (@agent_state and friends). Safe to run
 # repeatedly (config reloads).
