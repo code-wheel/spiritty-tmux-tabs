@@ -165,7 +165,7 @@ state_case() {  # state_case <state> <expected>
 }
 state_case working     " ◐"
 state_case needs-input " ❓"
-state_case done        " #[fg=green]✔"
+state_case "done"        " #[fg=green]✔"
 state_case failed      " #[fg=red]✖"
 mark 0:0.0 idle 1000; upd
 check "idle: tab empty" "[$(st 0)]" "[]"
@@ -180,7 +180,7 @@ tt split-window -t 0:0
 tt split-window -t 0:0
 tt new-window -t 0:
 mark 0:0.0 working 1000
-mark 0:0.1 done 1000
+mark 0:0.1 "done" 1000
 mark 0:0.2 needs-input 1000
 mark 0:1.0 failed 1000
 mark other:0.0 working 1000
@@ -197,28 +197,29 @@ check "then working" "[$(st 0)]" "[ ◐]"
 echo "── unread, then visited ──"
 fresh_server
 run bash "$ROOT/sessiontabs.tmux"
-mark 0:0.0 done 1000
+mark 0:0.0 "done" 1000
 upd
 check "never visited: done is green" "$(st 0)" "#[fg=green]✔"
 SESSIONTABS_NOW=1500 run "$ROOT/scripts/visit.sh" "$(tt display -p -t '=0:' '#{session_id}')"
 check "visit writes our own session option" "$(tt show-options -qv -t '=0:' @sessiontabs_visited)" "1500"
 upd
 check "visited after done: plain" "[$(st 0)]" "[ ✔]"
-mark 0:0.0 done 2000
+mark 0:0.0 "done" 2000
 NOW=2010 upd
 check "done again after the visit: green again" "$(st 0)" "#[fg=green]✔"
 tt set -u -t '=0:' @sessiontabs_visited
 
 # A real client, so the hooks and the attached check run as in use.
-# script(1) gives tmux a terminal; its flags differ on Linux and BSD.
+# script(1) gives tmux a terminal; its flags differ on Linux and BSD. The client names its terminal type itself: a CI
+# runner has no TERM tmux can use, and there `attach` exits at once (2026-12-05: 7 of 90 failed on GitHub only).
 attach_client() {  # attach_client <session>
     local fifo="$WORK/client-in"
     rm -f "$fifo"; mkfifo "$fifo"
     sleep 60 > "$fifo" & CLIENT_PIDS="$CLIENT_PIDS $!"
     if script --version >/dev/null 2>&1; then
-        script -qfc "tmux -L $SOCK_NAME attach -t $1" /dev/null < "$fifo" > /dev/null 2>&1 &
+        TERM=xterm-256color script -qfc "tmux -L $SOCK_NAME attach -t $1" /dev/null < "$fifo" > /dev/null 2>&1 &
     else
-        script -q /dev/null tmux -L "$SOCK_NAME" attach -t "$1" < "$fifo" > /dev/null 2>&1 &
+        TERM=xterm-256color script -q /dev/null tmux -L "$SOCK_NAME" attach -t "$1" < "$fifo" > /dev/null 2>&1 &
     fi
     CLIENT_PIDS="$CLIENT_PIDS $!"
     local i
@@ -237,7 +238,7 @@ wait_visited() {  # wait_visited <session>: the hook runs in the background
 }
 tmux -L "$SOCK_NAME" new-session -d -s other
 real=$(date +%s)
-mark other:0.0 done $(( real - 5 ))
+mark other:0.0 "done" $(( real - 5 ))
 NOW=$real upd
 check "real client: other is unread" "$(st other)" "#[fg=green]✔"
 attach_client 0
@@ -250,11 +251,11 @@ tt switch-client -c "$(tt list-clients -F '#{client_name}')" -t other
 wait_visited other
 NOW=$real upd
 check_not "switching in clears the green" "$(st other)" "fg=green"
-mark other:0.0 done $(( real + 100 ))
+mark other:0.0 "done" $(( real + 100 ))
 NOW=$(( real + 200 )) upd
 check_not "done while you look: not green" "$(st other)" "fg=green"
 check "looking counts as a visit" "$(tt show-options -qv -t '=other:' @sessiontabs_visited)" "$(( real + 200 ))"
-mark 0:0.0 done $(( real + 300 ))
+mark 0:0.0 "done" $(( real + 300 ))
 NOW=$(( real + 400 )) upd
 check "the session you left still goes green" "$(st 0)" "#[fg=green]✔"
 # The live status line runs the updater on its own; no manual call.
