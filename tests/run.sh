@@ -216,10 +216,11 @@ attach_client() {  # attach_client <session>
     local fifo="$WORK/client-in"
     rm -f "$fifo"; mkfifo "$fifo"
     sleep 60 > "$fifo" & CLIENT_PIDS="$CLIENT_PIDS $!"
-    if script --version >/dev/null 2>&1; then
+    if [ -z "${TABS_TEST_PTY:-}" ] && script --version >/dev/null 2>&1; then
         TERM=xterm-256color script -qfc "tmux -L $SOCK_NAME attach -t $1" /dev/null < "$fifo" > /dev/null 2>&1 &
-    else
-        TERM=xterm-256color script -q /dev/null tmux -L "$SOCK_NAME" attach -t "$1" < "$fifo" > /dev/null 2>&1 &
+    else   # BSD script(1) wants a terminal on its own input, which a CI runner has not; Python's pty does not mind
+        # (TABS_TEST_PTY=1 takes this way on Linux too, to try it)
+        TERM=xterm-256color python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' tmux -L "$SOCK_NAME" attach -t "$1" < "$fifo" > /dev/null 2>&1 &
     fi
     CLIENT_PIDS="$CLIENT_PIDS $!"
     local i
@@ -270,7 +271,8 @@ check "live status line drops a cleared mark" "[$(st 0)]" "[]"
 tt detach-client -a 2>/dev/null; tt detach-client 2>/dev/null
 tmux -L "$SOCK_NAME" kill-server 2>/dev/null
 # shellcheck disable=SC2086  # a list of pids
-kill $CLIENT_PIDS 2>/dev/null; wait $CLIENT_PIDS 2>/dev/null
+# shellcheck disable=SC2086  # the pids are a list, split on purpose
+{ kill $CLIENT_PIDS; wait $CLIENT_PIDS; } 2>/dev/null
 CLIENT_PIDS=""
 
 echo "── marks taken away ──"
@@ -297,7 +299,7 @@ tt set -g @aquarium_glyph_waiting 'Y'
 tt set -g @runwatch_glyph_needs_input 'Z'
 upd; check "other tools' glyph options ignored" "[$(st 0)]" "[ ❓]"
 tt set -gu @runwatch_glyph_waiting; tt set -gu @aquarium_glyph_waiting; tt set -gu @runwatch_glyph_needs_input
-for s in failed done working; do
+for s in failed "done" working; do
     mark 0:0.0 "$s" 1000
     tt set -g "@sessiontabs_glyph_$s" 'G'
     upd; check "own $s glyph option" "$(st 0)" "G"
