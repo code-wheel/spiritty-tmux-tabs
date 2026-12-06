@@ -1,12 +1,12 @@
-# deskblock tabs for tmux
+# spiritty tabs for tmux
 
 **Every session, one glance, one click.** A tmux plugin that renders all
 your sessions as a Chrome-style tab strip on its own status line — the
 session you're in highlighted, every other one a click away.
 
-*Part of [deskblock](https://deskblock.com): see at a glance what needs you, on Windows and in tmux. Its sibling,
-[deskblock tips](https://github.com/code-wheel/deskblock-tmux-tips), teaches your bindings from the status bar. It was
-called tmux-sessiontabs; its options keep their `@sessiontabs_` names, so a setup made for it goes on working.*
+*Part of spiritty. Its sibling, [spiritty tips](https://github.com/code-wheel/spiritty-tmux-tips), teaches your bindings
+from the status bar. It was called tmux-sessiontabs (and, for a day, deskblock tabs); its options keep their
+`@sessiontabs_` names, so a setup made for it goes on working.*
 
 ```
 line 0:   [3] 1:api* 2:worker          ← windows of the current session
@@ -58,7 +58,7 @@ Requires [TPM](https://github.com/tmux-plugins/tpm) and tmux ≥ 3.2
 (clickable tabs need ≥ 3.4; older tmux still renders the strip).
 
 ```tmux
-set -g @plugin 'code-wheel/deskblock-tmux-tabs'
+set -g @plugin 'code-wheel/spiritty-tmux-tabs'
 ```
 
 Press `prefix + I`. The tab strip appears on status line 1; the plugin

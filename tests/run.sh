@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deskblock tabs (once tmux-sessiontabs): the test suite. Throwaway tmux server, throwaway HOME, pane
+# spiritty tabs (once tmux-sessiontabs): the test suite. Throwaway tmux server, throwaway HOME, pane
 # marks set by hand. Never touches a real session. Exit 0 = all green.
 
 set -u

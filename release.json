@@ -1,5 +1,5 @@
 {
-  "name": "deskblock-tmux-tabs",
+  "name": "spiritty-tmux-tabs",
   "session": "tmux-sessiontabs",
   "remote": "origin",
   "branch": "main",
@@ -14,7 +14,7 @@
   "after": [
     {
       "what": "GitHub serves the tag's code",
-      "run": "curl -fsSIL https://github.com/code-wheel/deskblock-tmux-tabs/archive/refs/tags/v{version}.tar.gz > /dev/null"
+      "run": "curl -fsSIL https://github.com/code-wheel/spiritty-tmux-tabs/archive/refs/tags/v{version}.tar.gz > /dev/null"
     }
   ],
   "after_minutes": 30,
