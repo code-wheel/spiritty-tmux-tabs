@@ -7,7 +7,7 @@ on:
 
 jobs:
   shellcheck:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
@@ -19,7 +19,8 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Blacksmith's machines; the matrix keeps GitHub's names, so job names and conditions stay as they were
+    runs-on: ${{ fromJSON('{"ubuntu-latest":"blacksmith-2vcpu-ubuntu-2604","macos-latest":"blacksmith-6vcpu-macos-latest"}')[matrix.os] }}
     steps:
       - uses: actions/checkout@v4
       - name: Install tmux (Linux)
