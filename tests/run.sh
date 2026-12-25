@@ -24,8 +24,22 @@ trap cleanup EXIT
 tt()  { TMUX="$SOCK_PATH,0,0" tmux "$@"; }
 run() { TMUX="$SOCK_PATH,0,0" "$@"; }
 
-fresh_server() {
+# kill-server returns before the old server is gone, and a new-session sent in that gap reaches the dying one: "server
+# exited unexpectedly", no new server, and every check after it fails (CI, 2026-12-17). So wait for its process to end.
+stop_server() {
+    local pid i
+    pid=$(tmux -L "$SOCK_NAME" display-message -p '#{pid}' 2>/dev/null)
     tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+    [[ -n "$pid" ]] || return 0
+    for (( i = 0; i < 100; i++ )); do
+        kill -0 "$pid" 2>/dev/null || return 0
+        sleep 0.05
+    done
+    echo "the test's tmux server ($pid) did not stop within 5 seconds" >&2
+}
+
+fresh_server() {
+    stop_server
     tmux -L "$SOCK_NAME" -f /dev/null new-session -d -x 200 -y 50
 }
 
@@ -269,7 +283,7 @@ for (( i = 0; i < 40; i++ )); do [[ -z "$(st 0)" ]] && break; sleep 0.1; done
 check "live status line drops a cleared mark" "[$(st 0)]" "[]"
 # Let the client go fully before the next test restarts the server.
 tt detach-client -a 2>/dev/null; tt detach-client 2>/dev/null
-tmux -L "$SOCK_NAME" kill-server 2>/dev/null
+stop_server
 # shellcheck disable=SC2086  # a list of pids
 # shellcheck disable=SC2086  # the pids are a list, split on purpose
 { kill $CLIENT_PIDS; wait $CLIENT_PIDS; } 2>/dev/null
